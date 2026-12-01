@@ -1027,6 +1027,29 @@ a:hover {
     font-size: 1.25rem;
 }
 
+.workshop-featured-body ul {
+    margin: 0 0 1.25rem 1.25rem;
+    color: var(--text-secondary);
+    line-height: 1.8;
+}
+
+.workshop-featured-body li {
+    margin-bottom: 0.5rem;
+}
+
+.workshop-kit-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.scm-workshop-hero {
+    background-image: url('../images/smartContactMic_web.jpg');
+}
+
 .workshop-featured-pricing {
     max-width: 400px;
     margin: 3rem auto 0;
