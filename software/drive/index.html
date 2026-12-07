@@ -7,8 +7,11 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #000; background: #e5e5e5; }
-  header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #000; background: #fff; }
-  header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; }
+  header { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 20px; border-bottom: 1px solid #b0b0b4; background: #fff; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; text-decoration: none; color: #111; }
+  .brand img { height: 32px; width: auto; }
+  .brand h1 { font-size: 24px; font-weight: normal; margin: -2px 0 0; }
+  @media (max-width: 600px) { header { padding: 0 8px; gap: 6px; } .brand { gap: 6px; } .brand img { height: 20px; } .brand h1 { font-size: 13px; } #status { display: none; } }
   main { overflow-x: auto; padding: 16px; }
   button, select { font: inherit; background: #fff; color: #000; border: 1px solid #000; border-radius: 2px; cursor: pointer; }
   button { height: 28px; padding: 0 12px; }
@@ -33,7 +36,7 @@
 </head>
 <body>
 <header>
-  <h1>Soniphorm Drive</h1>
+  <a class="brand" href="https://soniphorm.com/"><img src="logo.png" alt="Soniphorm"><h1>drive</h1></a>
   <span id="status">Not connected (preview only)</span>
   <button id="connect">Connect</button>
   <button id="save">Save to board</button>
