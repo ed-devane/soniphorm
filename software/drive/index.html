@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soniphorm Drive - setup</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #000; background: #e5e5e5; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #000; background: #fff; }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; }
+  main { overflow-x: auto; padding: 16px; }
+  button, select { font: inherit; background: #fff; color: #000; border: 1px solid #000; border-radius: 2px; cursor: pointer; }
+  button { height: 28px; padding: 0 12px; }
+  button.primary { background: #000; color: #fff; }
+  .stage, .settings { position: relative; width: 100%; max-width: 1200px; min-width: 1000px; margin: 0 auto; }
+  .stage svg { width: 100%; display: block; }
+  .stage select { position: absolute; height: 24px; font-size: 10.5px; padding: 0; }
+  .settings { height: 190px; margin-top: 8px; }
+  .col { position: absolute; top: 0; width: 15.3%; border-top: 1px solid #000; padding-top: 6px; }
+  .col label { display: block; font-size: 12px; margin-top: 6px; }
+  .col input[type=range] { width: 100%; accent-color: #000; }
+  p { max-width: 1200px; margin: 8px auto; }
+  svg text { font-family: system-ui, sans-serif; fill: #000; }
+  .cap { cursor: pointer; }
+  .cap:hover { stroke-width: 3; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes blink { 50% { fill: #fff; } }
+  .spin { animation: spin .8s linear infinite; }
+  .spin.rev { animation-direction: reverse; }
+  .blink { animation: blink .3s steps(1) infinite; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Soniphorm Drive</h1>
+  <span id="status">Not connected (preview only)</span>
+  <button id="connect">Connect</button>
+  <button id="save">Save to board</button>
+  <button id="stop" class="primary">Stop all</button>
+</header>
+<main>
+  <div class="stage" id="stage"></div>
+  <div class="settings" id="settings"></div>
+  <p id="log">Choose how each output is wired from the menus under its terminals. The red buttons work like the real ones.</p>
+</main>
+<script>
+// Coordinates are pixels of board.png (2160 x 793), pushed down by TOP to leave room for the wiring.
+const W = 2160, TOP = 300, H = 793 + TOP;
+const CX = [546, 918, 1288, 1659];
+const SCREWS = [[440,510,582,652],[810,880,955,1025],[1178,1252,1323,1395],[1552,1623,1695,1765]];   // GND, A, B, GND
+const BTN = [[471,613],[843,985],[1212,1355],[1583,1725]];                                           // "<" = A, ">" = B
+const side = type => ({ type, power: 30, pulse: 100, on: false });
+const ch = [
+  { mode: 'bi' }, { mode: 'split' }, { mode: 'bi' }, { mode: 'split' }
+].map((c, i) => Object.assign(c, { dir: 0, fwd: 30, rev: 30, A: side('motor'), B: side(i === 3 ? 'solenoid' : 'motor') }));
+const $ = id => document.getElementById(id);
+const say = t => $('log').textContent = t;
+const text = (x, y, t, size = 24, extra = '') => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" ${extra}>${t}</text>`;
+
+function motor(x, y, running, reverse) {
+  const spoke = `<g class="${running ? 'spin' + (reverse ? ' rev' : '') : ''}" style="transform-origin:${x}px ${y}px">
+    <circle cx="${x}" cy="${y - 39}" r="7" fill="#000"/></g>`;
+  return `<circle cx="${x}" cy="${y}" r="52" fill="#fff" stroke="#000" stroke-width="4"/>${text(x, y + 11, 'M', 32, 'font-weight="600"')}${spoke}`;
+}
+function solenoid(x, y, fired) {
+  const p = fired ? -14 : 0;
+  let coil = '';
+  for (let i = -26; i <= 26; i += 13) coil += `<line x1="${x + i}" y1="${y - 22}" x2="${x + i}" y2="${y + 52}" stroke="#000" stroke-width="3"/>`;
+  return `<rect x="${x - 11}" y="${y - 52 + p}" width="22" height="34" fill="#000"/>
+    <rect x="${x - 40}" y="${y - 22}" width="80" height="74" fill="none" stroke="#000" stroke-width="4"/>${coil}`;
+}
+// wire from a screw terminal up to a load. Ground wires are dashed.
+function wire(fromX, toX, mid, gnd) {
+  return `<path d="M${fromX} ${TOP + 87} V${mid} H${toX} V175" fill="none" stroke="#000" stroke-width="5" ${gnd ? 'stroke-dasharray="12 8"' : ''}/>`;
+}
+
+function drawLoads(c, i) {
+  const x = CX[i], [g1, a, b, g2] = SCREWS[i];
+  if (c.mode === 'bi') {
+    return wire(a, x - 28, 250, false) + wire(b, x + 28, 250, false) + motor(x, 135, c.dir !== 0, c.dir < 0) +
+      text(x, 30, 'one motor, both directions') + text(x, 60, 'A and B', 24, 'font-weight="600"');
+  }
+  return ['A', 'B'].map((n, k) => {
+    const o = c[n], sign = k ? 1 : -1, lx = x + sign * 92;
+    const load = o.type === 'motor' ? motor(lx, 135, o.on, false) : solenoid(lx, 128, o.on);
+    return wire(k ? g2 : g1, lx + sign * 24, 270, true) + wire(k ? b : a, lx - sign * 24, 240, false) + load +
+      text(lx, 30, o.type === 'motor' ? 'DC motor' : (o.seq || 'solenoid')) + text(lx, 60, n + ' + GND', 24, 'font-weight="600"');
+  }).join('');
+}
+
+function drawControls(c, i) {
+  const x = CX[i];
+  // plain patch behind the menus, hiding the large A/B lettering of the silkscreen
+  let s = `<rect x="${x - 145}" y="${TOP + 150}" width="290" height="96" fill="#fff"/>`;
+  const lit = c.mode === 'bi' ? c.dir !== 0 : (c.A.on || c.B.on);
+  s += `<circle cx="${x}" cy="${TOP + 319}" r="28" fill="${lit ? '#e0201b' : '#fff'}" stroke="#000" stroke-width="4" class="${c.mode === 'bi' && c.dir < 0 ? 'blink' : ''}"/>`;
+  ['A', 'B'].forEach((n, k) => {
+    const down = c.mode === 'bi' ? c.dir === (k ? 1 : -1) : c[n].on;
+    s += `<circle class="cap" data-ch="${i}" data-side="${n}" cx="${BTN[i][k]}" cy="${TOP + 420}" r="${down ? 31 : 37}" fill="#d3201c" stroke="#000" stroke-width="3"/>`;
+  });
+  return s;
+}
+
+function drawBoard() {
+  let s = `<svg viewBox="0 0 ${W} ${H}"><image href="board.png" x="0" y="${TOP}" width="2160" height="793"/>`;
+  ch.forEach((c, i) => s += drawControls(c, i) + drawLoads(c, i));
+  return s + '</svg>';
+}
+
+function select(x, y, w, options, value, onChange) {
+  const e = document.createElement('select');
+  options.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; e.appendChild(o); });
+  e.value = value;
+  Object.assign(e.style, { left: (x - w / 2) / W * 100 + '%', top: y / H * 100 + '%', width: w / W * 100 + '%' });
+  e.onchange = () => { e.blur(); onChange(e.value); render(); };
+  $('stage').appendChild(e);
+}
+
+function drawBoardAndMenus() {
+  $('stage').innerHTML = drawBoard();
+  ch.forEach((c, i) => {
+    select(CX[i], TOP + 150, 286, [['bi', 'One motor, both directions'], ['split', 'Two separate outputs']], c.mode,
+      v => { c.mode = v; c.dir = 0; c.A.on = c.B.on = false; send(`mode ${i + 1} ${v}`); });
+    if (c.mode === 'split') ['A', 'B'].forEach((n, k) =>
+      select(CX[i] + (k ? 73 : -73), TOP + 199, 140, [['motor', n + ' Motor'], ['solenoid', n + ' Solenoid']], c[n].type,
+        v => { c[n].type = v; c[n].on = false; send(`type ${i + 1} ${n} ${v}`); }));
+  });
+  document.querySelectorAll('.cap').forEach(b => b.onclick = () => press(+b.dataset.ch, b.dataset.side));
+}
+
+function slider(col, label, value, min, max, step, unit, set, commit) {
+  const l = document.createElement('label'); l.textContent = label + ': ' + value + unit;
+  const s = document.createElement('input'); s.type = 'range'; s.min = min; s.max = max; s.step = step; s.value = value;
+  s.oninput = () => { dragging = true; set(+s.value); l.textContent = label + ': ' + s.value + unit; };
+  s.onchange = () => { dragging = false; commit(+s.value); };
+  col.append(l, s);
+}
+function drawSettings() {
+  $('settings').textContent = '';
+  ch.forEach((c, i) => {
+    const col = document.createElement('div'); col.className = 'col';
+    col.style.left = (CX[i] - 165) / W * 100 + '%';
+    const h = document.createElement('b'); h.textContent = 'Output ' + (i + 1); col.appendChild(h);
+    if (c.mode === 'bi') {
+      slider(col, 'Forward >', c.fwd, 0, 100, 5, '%', v => c.fwd = v, v => send(`spd ${i + 1} B ${v}`));
+      slider(col, 'Reverse <', c.rev, 0, 100, 5, '%', v => c.rev = v, v => send(`spd ${i + 1} A ${v}`));
+    } else ['A', 'B'].forEach(n => {
+      const o = c[n];
+      if (o.type === 'motor') slider(col, n + ' speed (button latches)', o.power, 0, 100, 5, '%', v => o.power = v, v => send(`spd ${i + 1} ${n} ${v}`));
+      else slider(col, n + ' pulse (' + (o.seq || 'one-shot') + ')', o.pulse, 10, 2000, 10, ' ms', v => o.pulse = v, v => send(`pls ${i + 1} ${n} ${v}`));
+    });
+    $('settings').appendChild(col);
+  });
+}
+
+function press(i, n) {
+  if (port) { send(`press ${i + 1} ${n}`); return; }     // the board replies with its new state
+  const c = ch[i];
+  if (c.mode === 'bi') {
+    const want = n === 'B' ? 1 : -1;
+    c.dir = c.dir === want ? 0 : want;
+    say('Output ' + (i + 1) + ': ' + (c.dir > 0 ? 'forward ' + c.fwd + '%' : c.dir < 0 ? 'reverse ' + c.rev + '%' : 'stopped'));
+  } else if (c[n].type === 'solenoid') {
+    const o = c[n];
+    o.on = true;
+    clearTimeout(o.timer);
+    o.timer = setTimeout(() => { o.on = false; drawBoardAndMenus(); }, Math.max(o.pulse, 200));
+    say('Output ' + (i + 1) + n + ': one pulse of ' + o.pulse + ' ms');
+  } else {
+    const o = c[n];
+    o.on = !o.on;
+    say('Output ' + (i + 1) + n + ': motor ' + (o.on ? 'on at ' + o.power + '%' : 'off'));
+  }
+  drawBoardAndMenus();
+}
+
+function render() { drawBoardAndMenus(); drawSettings(); }
+$('stop').onclick = () => { send('x'); ch.forEach(c => { c.dir = 0; c.A.on = c.B.on = false; }); say('All outputs stopped'); drawBoardAndMenus(); };
+// ---- Web Serial ------------------------------------------------------------
+let port = null, writer = null, reader = null, dragging = false, queue = Promise.resolve();
+const encoder = new TextEncoder();
+function send(cmd) {
+  if (!writer) return;
+  queue = queue.then(() => writer.write(encoder.encode(cmd + '\n'))).catch(e => say('Send failed: ' + e.message));
+}
+function onLine(line) {
+  if (line.startsWith('CFG ')) {
+    let cfg;
+    try { cfg = JSON.parse(line.slice(4)); } catch (e) { return; }
+    cfg.ch.forEach((c, i) => Object.assign(ch[i], c));
+    if (!document.activeElement || document.activeElement.tagName !== 'SELECT') drawBoardAndMenus();   // do not close an open menu
+    if (!dragging) drawSettings();
+  } else if (line.trim()) say('Board: ' + line.trim());
+}
+async function readLoop() {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  reader = port.readable.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      lines.forEach(onLine);
+    }
+  } catch (e) { say('Connection lost: ' + e.message); }
+  finally { reader.releaseLock(); disconnect(); }
+}
+async function disconnect() {
+  if (!port) return;
+  const p = port;
+  port = null;
+  try { await reader.cancel(); } catch (e) {}
+  try { writer.releaseLock(); } catch (e) {}
+  writer = null;
+  try { await p.close(); } catch (e) {}
+  $('status').textContent = 'Not connected (preview only)';
+  $('connect').textContent = 'Connect';
+}
+$('connect').onclick = async () => {
+  if (port) { disconnect(); return; }
+  if (!navigator.serial) { say('This browser has no Web Serial. Use Chrome or Edge on a computer.'); return; }
+  try {
+    const p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] });
+    await p.open({ baudRate: 115200 });
+    port = p;
+  } catch (e) { say('Could not connect: ' + e.message + ' (close any serial monitor first)'); return; }
+  writer = port.writable.getWriter();
+  $('status').textContent = 'Connected';
+  $('connect').textContent = 'Disconnect';
+  readLoop();
+  send('get');
+};
+$('save').onclick = () => { if (port) send('save'); else say('Connect to the board first.'); };
+render();
+</script>
+</body>
+</html>
