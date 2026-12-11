@@ -1,8 +1,6 @@
-// Product Slideshow for Active Exciter System
+// Product slideshows: initialises every .product-slideshow on the page
 
-function initProductSlideshow() {
-    const slideshow = document.querySelector('.product-slideshow');
-    if (!slideshow) return; // Exit if no slideshow on page
+function initProductSlideshow(slideshow) {
 
     const slides = slideshow.querySelectorAll('.slide');
     const dotsContainer = slideshow.querySelector('.slideshow-dots');
@@ -69,9 +67,13 @@ function initProductSlideshow() {
     startAutoScroll();
 }
 
+function initAllProductSlideshows() {
+    document.querySelectorAll('.product-slideshow').forEach(initProductSlideshow);
+}
+
 // Initialize when DOM is ready
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initProductSlideshow);
+    document.addEventListener('DOMContentLoaded', initAllProductSlideshows);
 } else {
-    initProductSlideshow();
+    initAllProductSlideshows();
 }

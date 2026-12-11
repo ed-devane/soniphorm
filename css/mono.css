@@ -1,0 +1,562 @@
+/* Monochrome theme, matching the Soniphorm Patcher and Centipede.
+   Loaded after styles.css on every main-site page.
+   Black ink on white, 1px hairlines, near-square corners (2px).
+   Colour is kept for product photography only. */
+
+:root {
+    --bg-dark: #ffffff;
+    --bg-secondary: #ffffff;
+    --bg-card: #ffffff;
+    --text-primary: #111111;
+    --text-secondary: #333333;
+    --text-muted: #555555;
+    --accent: #111111;
+    --accent-dim: #555555;
+    --border: #b0b0b4;
+    --border-light: #b0b0b4;
+    --grey-1: #f3f4f6;
+    --grey-2: #e5e7eb;
+    --radius: 2px;
+    --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+
+body {
+    background: #ffffff;
+    color: var(--text-primary);
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-weight: 400;
+    letter-spacing: -0.01em;
+}
+
+h2 { font-size: 1.75rem; }
+
+a {
+    color: #111111;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+a:hover {
+    color: #555555;
+}
+
+/* Header: white bar with a single hairline, like the Patcher toolbar */
+.header {
+    background: #ffffff;
+    backdrop-filter: none;
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 0;
+}
+
+.logo img {
+    filter: none;
+    height: 28px;
+}
+
+.tagline-main {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.nav {
+    gap: 1.75rem;
+}
+
+.nav a {
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid transparent;
+}
+
+.nav a:hover {
+    color: #111111;
+    border-bottom-color: #111111;
+}
+
+/* Buttons: outlined, invert on hover. No lift, no glow. */
+.btn-primary,
+.btn-secondary {
+    background: #ffffff;
+    color: #111111;
+    border: 1px solid #111111;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    padding: 0.7rem 1.5rem;
+    text-decoration: none;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-primary:hover,
+.btn-secondary:hover {
+    background: #111111;
+    color: #ffffff;
+    border-color: #111111;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Badge: small outlined tag in monospace */
+.badge {
+    background: transparent;
+    color: #111111;
+    border: 1px solid #111111;
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    padding: 0.2rem 0.5rem;
+}
+
+/* Carousel */
+.carousel-section {
+    background: #ffffff;
+    padding: 3rem 0 4rem;
+}
+
+.carousel {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.product-image img {
+    border-radius: 0;
+    border: 1px solid var(--border);
+}
+
+.product-info h3 {
+    font-size: 1.75rem;
+    font-weight: 400;
+    margin-bottom: 0.75rem;
+}
+
+.product-description {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+}
+
+.pricing {
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+    margin: 1.5rem 0;
+}
+
+.price {
+    color: #111111;
+    font-family: var(--mono);
+    font-weight: 400;
+    font-size: 1.25rem;
+}
+
+.price-note {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.carousel-btn {
+    background: #ffffff;
+    color: #111111;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 36px;
+    height: 36px;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.carousel-btn:hover {
+    background: #111111;
+    color: #ffffff;
+    border-color: #111111;
+}
+
+/* Dots become short line segments */
+.carousel-dots {
+    gap: 0.5rem;
+    padding: 1.25rem 0 1.5rem;
+}
+
+.dot {
+    width: 20px;
+    height: 2px;
+    border-radius: 0;
+    background: var(--border);
+    padding: 0;
+    /* larger tap target without a larger mark */
+    box-sizing: content-box;
+    border-top: 8px solid transparent;
+    border-bottom: 8px solid transparent;
+    background-clip: content-box;
+}
+
+.dot.active {
+    background-color: #111111;
+}
+
+.dot:hover {
+    background-color: var(--text-muted);
+}
+
+/* Workshop band: greyscale photo under a white veil, black text */
+.workshop-featured-hero {
+    background: none;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.workshop-featured-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('../images/soundCraftStudio.jpg') center center / cover no-repeat;
+    filter: grayscale(1) contrast(1.1);
+}
+
+.scm-workshop-hero::before {
+    background-image: url('../images/smartContactMic_web.jpg');
+}
+
+.workshop-featured-hero::after {
+    background-color: rgba(255, 255, 255, 0.86);
+}
+
+.workshop-featured-header h2 {
+    font-weight: 400;
+    margin-top: 0.75rem;
+}
+
+.workshop-featured-location {
+    color: #111111;
+    font-size: 1.1rem;
+    font-weight: 400;
+}
+
+.workshop-featured-dates {
+    color: var(--text-secondary);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    letter-spacing: 0.02em;
+}
+
+.workshop-featured-venue {
+    color: #111111;
+    font-size: 0.9rem;
+}
+
+.workshop-featured-venue strong {
+    font-weight: 500;
+}
+
+/* About */
+.about-section {
+    background: #ffffff;
+    border-top: none;
+    padding: 4.5rem 0;
+}
+
+.about-section h2 {
+    font-size: 1.5rem;
+}
+
+.about-section p {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+}
+
+.about-section .links {
+    gap: 0;
+    margin-top: 2.5rem;
+}
+
+.about-section .links a {
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-decoration: none;
+    color: #111111;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid var(--border);
+    margin-left: -1px;
+}
+
+.about-section .links a:hover {
+    background: #111111;
+    color: #ffffff;
+    border-color: #111111;
+    position: relative;
+}
+
+/* Footer */
+.footer {
+    background: #ffffff;
+    border-top: 1px solid var(--border);
+    padding: 2rem 0;
+}
+
+.footer p {
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+}
+
+.footer a {
+    color: #111111;
+}
+
+.footer a:hover {
+    color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+    .nav {
+        gap: 0.5rem 1.25rem;
+    }
+
+    .nav a {
+        font-size: 0.7rem;
+    }
+
+    .logo img {
+        height: 24px;
+    }
+
+    h2 { font-size: 1.5rem; }
+
+    .product-info h3 { font-size: 1.4rem; }
+}
+
+/* Carousel keeps one fixed shape across slides:
+   - every photo sits in the same square frame (cropped to fill;
+     .img-fit shows the whole photo instead, for ones too wide to crop)
+   - all slides share one grid cell, so the box takes the height of the
+     tallest slide and does not jump as slides change */
+.carousel-track {
+    display: grid;
+}
+
+.carousel-slide,
+.carousel-slide.active {
+    display: block;
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+}
+
+.carousel-slide.active {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 0.3s ease;
+}
+
+.product-image img {
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    display: block;
+}
+
+.product-image img.img-fit {
+    object-fit: contain;
+    background: var(--grey-1);
+}
+
+/* ================= Rest of the site ================= */
+
+h1 {
+    font-size: 2.25rem;
+    font-weight: 400;
+}
+
+/* Near-square corners everywhere */
+.product-image-col img,
+.slideshow-container,
+.slideshow-container .slide,
+.price-option,
+.contact-card,
+.faq-item,
+.software-card,
+.workshops-hero-img,
+.workshop-card,
+.workshop-kit-photo,
+.workshop-price-card,
+.mailing-list-form-container,
+.mentoring-who-card,
+.mentoring-price-card,
+.product-card,
+.shipping-note,
+.consent-banner,
+.consent-banner .consent-btn,
+.btn-launch,
+.docs-toc,
+.docs-grid-item,
+kbd {
+    border-radius: var(--radius);
+}
+
+/* Cards: white with a hairline, no lift or shadow */
+.product-card:hover {
+    border-color: #111111;
+    transform: none;
+}
+
+.product-card .product-card-price,
+.price-large {
+    color: #111111;
+    font-family: var(--mono);
+    font-weight: 400;
+}
+
+.price-large {
+    font-size: 2rem;
+}
+
+.product-card-body h2,
+.software-card h2,
+.contact-card h3,
+.workshop-card h3,
+.mentoring-who-card h3,
+.mentoring-price-card h3,
+.price-option h4 {
+    font-weight: 400;
+}
+
+/* Launch button matches the primary button, filled black for emphasis */
+.btn-launch {
+    background: #111111;
+    color: #ffffff;
+    border: 1px solid #111111;
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.7rem 1.5rem;
+    text-decoration: none;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-launch:hover {
+    background: #ffffff;
+    color: #111111;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Badge variants all become the same outlined tag */
+.badge.best-seller,
+.badge.legacy,
+.coming-soon-badge {
+    background: transparent;
+    color: #111111;
+}
+
+.badge.legacy {
+    color: var(--text-muted);
+    border-color: var(--border);
+}
+
+/* Notices: grey ground with a black rule instead of amber */
+.notice {
+    background: var(--grey-1);
+    border-left: 2px solid #111111;
+}
+
+/* List markers and step titles were accent coloured */
+.software-card ul li::before,
+.workshop-card ul li::before {
+    color: var(--text-muted);
+}
+
+.mentoring-step h4 {
+    color: #111111;
+    font-weight: 400;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* FAQ */
+.faq-question {
+    font-weight: 400;
+    font-size: 1rem;
+}
+
+.faq-question:hover {
+    background: var(--grey-1);
+}
+
+.faq-question::after {
+    color: #111111;
+    font-weight: 300;
+}
+
+/* Product page slideshow dots: same line segments as the home carousel */
+.slideshow-dots .dot {
+    width: 20px;
+    height: 2px;
+    border-radius: 0;
+    transform: none;
+}
+
+.slideshow-dots .dot.active {
+    background-color: #111111;
+    transform: none;
+}
+
+/* Consent banner */
+.consent-banner {
+    background: #ffffff;
+    border: 1px solid #111111;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.12);
+    color: var(--text-secondary);
+}
+
+.consent-banner .consent-btn:hover {
+    border-color: #111111;
+}
+
+.consent-banner .consent-accept {
+    background: #111111;
+    border-color: #111111;
+    color: #ffffff;
+}
+
+.consent-banner .consent-accept:hover {
+    background: #ffffff;
+    color: #111111;
+}
+
+/* SoniCraft docs page (its own inline styles) */
+.docs-toc a {
+    color: #111111;
+}
+
+kbd {
+    font-family: var(--mono);
+    background: var(--grey-1);
+}
+
+@media (max-width: 768px) {
+    h1 { font-size: 1.75rem; }
+}
+
+/* Slideshow images were inline, leaving a text-baseline gap under the photo */
+.slideshow-container .slide {
+    display: block;
+}

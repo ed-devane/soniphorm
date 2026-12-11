@@ -118,6 +118,9 @@
     }
   }
 
+  // No project ID yet: nothing would be collected, so don't ask visitors for consent.
+  if (!CLARITY_PROJECT_ID || CLARITY_PROJECT_ID.indexOf('REPLACE') === 0) return;
+
   const consent = localStorage.getItem(CONSENT_KEY);
   if (consent === 'accepted') {
     loadClarity();

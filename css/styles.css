@@ -1436,3 +1436,110 @@ a:hover {
         font-size: 0.85rem;
     }
 }
+
+/* Product overview cards (products.html) */
+.product-cards-section {
+    padding: 3rem 0 4rem;
+}
+
+.product-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
+}
+
+.product-card {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    color: var(--text-primary);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.product-card:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+    transform: translateY(-2px);
+}
+
+.product-card img {
+    width: 100%;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    display: block;
+}
+
+.product-card-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1;
+    padding: 1.5rem;
+}
+
+.product-card-body h2 {
+    font-size: 1.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.product-card-body p {
+    color: var(--text-secondary);
+    margin-bottom: 1rem;
+}
+
+.product-card-body .badge {
+    margin-bottom: 0.75rem;
+}
+
+.product-card .product-card-price {
+    color: var(--accent);
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-top: auto;
+}
+
+.product-card-price span {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-weight: 400;
+}
+
+/* Individual product pages */
+.breadcrumb {
+    margin-bottom: 1rem;
+    font-size: 0.95rem;
+}
+
+.product-title {
+    font-size: 2.25rem;
+    margin-top: 0;
+    margin-bottom: 2rem;
+}
+
+.shipping-note {
+    margin-top: 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.shipping-note ul {
+    margin: 0.5rem 0 0.75rem 1.25rem;
+}
+
+@media (max-width: 768px) {
+    .product-cards {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+
+    .product-title {
+        font-size: 1.75rem;
+    }
+}

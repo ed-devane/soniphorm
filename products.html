@@ -2,11 +2,36 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <script>
+        // Old links (e.g. relay.soniphorm.com) point at products.html#anchor; send them to the new product pages.
+        (function () {
+            var pages = {
+                '#scm-porta-kit': 'products/scm-porta.html',
+                '#scm-porta': 'products/scm-porta.html',
+                '#smart-contact-mic': 'products/smart-contact-mic.html',
+                '#active-contact-mic': 'products/active-contact-mic.html',
+                '#active-exciter': 'products/active-exciter.html'
+            };
+            var target = pages[window.location.hash.toLowerCase()];
+            if (target) window.location.replace(target);
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Soniphorm Products - Contact microphones, exciter systems, and sonic exploration tools.">
-    <title>Products - Soniphorm</title>
+    <title>Products: Contact Mics, Exciters and Sound Instruments - Soniphorm</title>
+    <meta name="description" content="Handmade contact microphones, exciter speaker systems and programmable sound instruments from Soniphorm in Donegal, Ireland. SCM Porta, Smart Contact Mic, Active Contact Mic and Active Exciter.">
+    <link rel="canonical" href="https://www.soniphorm.com/products.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Soniphorm">
+    <meta property="og:title" content="Products - Soniphorm">
+    <meta property="og:description" content="Handmade contact mics, exciter systems and sound instruments from Donegal, Ireland.">
+    <meta property="og:url" content="https://www.soniphorm.com/products.html">
+    <meta property="og:image" content="https://www.soniphorm.com/images/og/products.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="favicon.png">
-    <link rel="stylesheet" href="css/styles.css?v=3">
+    <link rel="stylesheet" href="css/styles.css?v=5">
+    <link rel="stylesheet" href="css/mono.css?v=5">
 </head>
 <body>
     <header class="header">
@@ -19,7 +44,7 @@
                 <a href="workshops.html">Workshops</a>
                 <a href="mentoring.html">Mentoring</a>
                 <a href="podcast.html">Podcast</a>
-                <a href="https://discord.gg/yAFWg4eQXQ" target="_blank">Discord</a>
+                <a href="https://discord.gg/yAFWg4eQXQ" target="_blank" rel="noopener">Discord</a>
                 <a href="contact.html">Contact</a>
             </nav>
         </div>
@@ -33,251 +58,50 @@
             </div>
         </section>
 
-
-        <!-- Product 1: SCM Porta -->
-        <section class="product-detail" id="scm-porta-kit">
+        <section class="product-cards-section">
             <div class="container">
-                <h2 style="margin-top: 0; margin-bottom: 2rem;">SCM Porta</h2>
-                <div class="product-layout">
-                    <div class="product-image-col">
-                        <div class="product-slideshow">
-                            <div class="slideshow-container">
-                                <img src="images/SoniphormSCM_Porta.jpg" alt="SCM Porta - standalone portable instrument" class="slide active" style="object-fit: cover; aspect-ratio: 16/9;">
-                                <img src="images/SoniphormSCM_PortaKit.jpg" alt="SCM Porta - full kit" class="slide" style="object-fit: cover; aspect-ratio: 16/9;">
-                                <img src="images/SoniphormSCM_PortaPiezo.jpg" alt="SCM Porta - magnetic contact mic" class="slide" style="object-fit: cover; aspect-ratio: 16/9;">
-                                <img src="images/SoniphormSCM_PortaExciter.jpg" alt="SCM Porta - exciter" class="slide" style="object-fit: cover; aspect-ratio: 16/9;">
-                            </div>
-                            <div class="slideshow-dots"></div>
+                <div class="product-cards">
+                    <a class="product-card" href="products/scm-porta.html">
+                        <img src="images/og/scm-porta.jpg" alt="SCM Porta standalone contact mic instrument" loading="lazy">
+                        <div class="product-card-body">
+                            <span class="badge best-seller">Now Available</span>
+                            <h2>SCM Porta</h2>
+                            <p>A standalone, portable contact mic instrument. Plug in headphones, press it against any surface, and shape what you hear. Onboard controls, rechargeable battery, MIDI in / out.</p>
+                            <p class="product-card-price">€250 <span>+ shipping</span></p>
+                            <span class="btn-primary">View &amp; Buy</span>
                         </div>
-                    </div>
-                    <div class="product-info-col">
-                        <div class="pricing-options">
-                            <div class="price-option">
-                                <span class="badge best-seller">Now Available</span>
-                                <h4>Standalone Portable Instrument</h4>
-                                <p class="price-large">€250</p>
-                                <p class="price-note">Fully standalone Porta: onboard hardware controls, rechargeable battery, and MIDI in / out. Shipping calculated at checkout.</p>
-                                <a href="https://buy.stripe.com/8x214n8ZT0jy60Uf6sgfu0f" class="btn-primary">Buy Now - €250</a>
-                                <p class="price-note" style="margin-top: 0.75rem;">New to the Porta? Read the <a href="https://soniphorm.com/docs/porta">Quick Start guide</a> to get set up.</p>
-                            </div>
+                    </a>
+
+                    <a class="product-card" href="products/smart-contact-mic.html">
+                        <img src="images/og/smart-contact-mic.jpg" alt="Smart Contact Mic DIY Kit board with piezo" loading="lazy">
+                        <div class="product-card-body">
+                            <span class="badge best-seller">Now Available</span>
+                            <h2>Smart Contact Mic DIY Kit</h2>
+                            <p>A pocket-sized sound engine that listens through surfaces. Design effects in a visual patcher in your browser and upload over USB or Bluetooth. No coding required.</p>
+                            <p class="product-card-price">€120 <span>+ shipping</span></p>
+                            <span class="btn-primary">View &amp; Buy</span>
                         </div>
-                    </div>
-                </div>
+                    </a>
 
-                <p class="product-desc" style="margin-top: 2rem;">The Porta is a playground for contact mics. It lets you hear the world through a contact mic; all you have to do is plug in your headphones. Press it against surfaces and listen to the hidden sounds of everyday objects, then shape what you hear into an instrument.</p>
-                <p class="product-desc">A fully standalone, portable device with onboard hardware controls, a rechargeable battery, and MIDI in and out, so you can play and patch it without a phone or laptop. Design your sounds in a <a href="https://soniphorm.com/patcher">visual patcher</a> over USB-C or Bluetooth, then take it anywhere and perform hands-on. To follow along or ask questions, join the <a href="https://discord.gg/yAFWg4eQXQ" target="_blank">Soniphorm Discord</a> or <a href="contact.html">get in touch</a>.</p>
-
-                <div class="product-details-grid">
-                    <div class="details-column">
-                        <h3>Specs &amp; Connectivity:</h3>
-                        <ul>
-                            <li>Impedance-matched piezo preamp with adjustable gain</li>
-                            <li>MicroSD read / write, record up to 96 kHz / 24-bit</li>
-                            <li>4 × clear-shaft potentiometers and 4 × buttons for parameter control</li>
-                            <li>3 W amplifier output for driving an exciter speaker</li>
-                            <li>Line out drives headphones</li>
-                            <li>MIDI in and out (TRS Type A)</li>
-                            <li>USB-C and Bluetooth LE patching</li>
-                            <li>Rechargeable lithium-ion battery with on / off switch</li>
-                            <li>Dimensions: 112 × 62 × 38 mm</li>
-                        </ul>
-                    </div>
-                    <div class="details-column">
-                        <h3>What's in the Box:</h3>
-                        <ul>
-                            <li>SCM Porta</li>
-                            <li>1 × magnetic contact mic</li>
-                            <li>1 × exciter</li>
-                            <li>SD card and USB cable not included</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Product 2: Smart Contact Mic DIY Kit -->
-        <section class="product-detail" id="smart-contact-mic">
-            <div class="container">
-                <!-- Video embed placeholder — uncomment when demo reel is ready
-                <div class="video-wrapper" style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; margin-bottom: 1.5rem;">
-                    <iframe style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;" src="https://www.youtube-nocookie.com/embed/VIDEO_ID_HERE" referrerpolicy="strict-origin-when-cross-origin" title="Soniphorm Smart Contact Mic Demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                </div>
-                -->
-
-                <h2 style="margin-top: 0; margin-bottom: 2rem;">Smart Contact Mic DIY Kit</h2>
-                <div class="product-layout">
-                    <div class="product-image-col">
-                        <div class="product-slideshow">
-                            <div class="slideshow-container">
-                                <img src="images/smartContactMic.jpg" alt="Smart Contact Microphone Kit" class="slide active" style="object-fit: cover; aspect-ratio: 1/1;">
-                                <img src="images/smartContactMic1.jpg" alt="Smart Contact Microphone Kit" class="slide" style="object-fit: cover; aspect-ratio: 1/1;">
-                                <img src="images/smartContactMic2.jpg" alt="Smart Contact Microphone Kit" class="slide" style="object-fit: cover; aspect-ratio: 1/1;">
-                                <img src="images/smartContactMic3.jpg" alt="Smart Contact Microphone Kit" class="slide" style="object-fit: cover; aspect-ratio: 1/1;">
-                                <img src="images/smartContactMic4.jpg" alt="Smart Contact Microphone Kit" class="slide" style="object-fit: cover; aspect-ratio: 1/1;">
-                            </div>
-                            <div class="slideshow-dots"></div>
+                    <a class="product-card" href="products/active-contact-mic.html">
+                        <img src="images/og/active-contact-mic.jpg" alt="Active Magnetic Contact Microphone with XLR connector" loading="lazy">
+                        <div class="product-card-body">
+                            <h2>Active Magnetic Contact Microphone</h2>
+                            <p>Professional contact mic with built-in preamp. XLR output, 48V phantom power, internal magnet. Enhanced low end for field recording and instrument amplification.</p>
+                            <p class="product-card-price">€115 <span>single</span> &middot; €200 <span>pair, shipping included</span></p>
+                            <span class="btn-primary">View &amp; Buy</span>
                         </div>
-                    </div>
-                    <div class="product-info-col">
-                        <div class="pricing-options">
-                            <div class="price-option">
-                                <span class="badge best-seller">Now Available</span>
-                                <h4>Smart Contact Mic DIY Kit</h4>
-                                <p class="price-large">€120</p>
-                                <p class="price-note">SCM board + piezo contact microphone in custom 3D-printed shroud. Shipping calculated at checkout. Limited first batch of 90 boards.</p>
-                                <a href="https://buy.stripe.com/fZubJ12Bv7M060U9M8gfu06" class="btn-primary">Buy Now - €120</a>
-                            </div>
+                    </a>
+
+                    <a class="product-card" href="products/active-exciter.html">
+                        <img src="images/og/active-exciter.jpg" alt="Active Exciter System in its carry case" loading="lazy">
+                        <div class="product-card-body">
+                            <h2>Active Exciter System</h2>
+                            <p>Multi-channel vibration speaker system. Amplifier, exciters on 3m leads, mic stand adapters and carry case. Turn any surface into a speaker.</p>
+                            <p class="product-card-price">€210 <span>Active.2, postage included</span></p>
+                            <span class="btn-primary">View &amp; Buy</span>
                         </div>
-                    </div>
-                </div>
-
-                <p class="product-desc" style="margin-top: 2rem;">Built for instrument makers, sound designers, and installation artists. The Smart Contact Mic is a pocket-sized sound engine that listens through surfaces. Attach it to anything that vibrates, shape what you hear with a visual patcher in your browser, and hear the results on the hardware in seconds. No coding, no software installation, no audio gear required. Just a phone and a pair of wired headphones.</p>
-                <p class="product-desc">At 32 × 75 mm it's small enough to embed inside instruments, sculptures, or wearables. Push the piezo into the spring terminals, design your patch, upload over USB or Bluetooth, and play.</p>
-
-                <div class="product-details-grid">
-                    <div class="details-column">
-                        <h3>Specs:</h3>
-                        <ul>
-                            <li>48 kHz / 16-bit audio, mono in / stereo out</li>
-                            <li>Differential piezo preamp (high-impedance input)</li>
-                            <li>Line-level headphone output</li>
-                            <li>40+ audio module types (oscillators, filters, effects, sequencers, samplers)</li>
-                            <li>MicroSD card slot for sample playback and recording</li>
-                        </ul>
-                    </div>
-                    <div class="details-column">
-                        <h3>Connectivity:</h3>
-                        <ul>
-                            <li>USB-C (power, firmware updates, serial control)</li>
-                            <li>Bluetooth LE (wireless patching from smartphone)</li>
-                            <li>5V USB powered</li>
-                            <li>32 × 75 mm</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Product 3: Active Magnetic Contact Microphone -->
-        <section class="product-detail" id="active-contact-mic">
-            <div class="container">
-                <h2 style="margin-top: 0; margin-bottom: 2rem;">Active Magnetic Contact Microphone</h2>
-                <div class="product-layout">
-                    <div class="product-image-col">
-                        <img src="images/active-contact-mic.jpg" alt="Active Magnetic Contact Microphone" onerror="this.src='images/placeholder.svg'">
-                    </div>
-                    <div class="product-info-col">
-                        <div class="pricing-options">
-                            <div class="price-option">
-                                <h4>Single Unit</h4>
-                                <p class="price-large">€100</p>
-                                <a href="https://buy.stripe.com/14A14n6RL9U8blecYkgfu02" class="btn-primary">Buy Now — €100 (Single)</a>
-                            </div>
-                            <div class="price-option">
-                                <h4>Pair (Save €20)</h4>
-                                <p class="price-large">€180</p>
-                                <a href="https://buy.stripe.com/bJe00jekd7M04WQ7E0gfu01" class="btn-primary">Buy Now — €180 (Pair)</a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <p class="product-desc" style="margin-top: 2rem;">Professional-grade contact microphone with built-in impedance matching preamplifier. Enhanced low-frequency response for superior sound capture.</p>
-
-                <!-- Two-column details section -->
-                <div class="product-details-grid">
-                    <div class="details-column">
-                        <h3>Features:</h3>
-                        <ul>
-                            <li>XLR connector (Neutrik)</li>
-                            <li>Requires 48V phantom power</li>
-                            <li>Built-in preamp for enhanced low-frequency response</li>
-                            <li>Internal magnet for easy attachment to steel surfaces</li>
-                            <li>3D printed ABS enclosure with waterproof epoxy coating</li>
-                            <li>3-meter cable included</li>
-                            <li>Storage tin provided</li>
-                        </ul>
-                    </div>
-                    <div class="details-column">
-                        <h3>Ideal For:</h3>
-                        <ul>
-                            <li>Field recording</li>
-                            <li>Instrument amplification</li>
-                            <li>Sound design and experimental audio</li>
-                            <li>Architectural acoustics exploration</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Product 4: Active Exciter System -->
-        <section class="product-detail" id="active-exciter">
-            <div class="container">
-                <h2 style="margin-top: 0; margin-bottom: 2rem;">Active Exciter System</h2>
-                <div class="product-layout">
-                    <div class="product-image-col">
-                        <div class="product-slideshow">
-                            <div class="slideshow-container">
-                                <img src="images/active_full-BOX.jpg" alt="Active Exciter System - Complete Kit" class="slide active">
-                                <img src="images/active_amp2channel.jpg" alt="Active Exciter System - Amplifier" class="slide">
-                                <img src="images/active_exciter_hand.jpg" alt="Active Exciter System - Exciter in Hand" class="slide">
-                                <img src="images/active_exciter1.jpg" alt="Active Exciter System - Exciter" class="slide">
-                                <img src="images/active_amp_cable.jpg" alt="Active Exciter System - Amp with Cable" class="slide">
-                                <img src="images/active_box.jpg" alt="Active Exciter System - Box" class="slide">
-                            </div>
-                            <div class="slideshow-dots"></div>
-                        </div>
-                    </div>
-                    <div class="product-info-col">
-                        <div class="pricing-options">
-                            <div class="price-option">
-                                <h4>Active.2 (2-Channel)</h4>
-                                <p class="price-large">€210</p>
-                                <p class="price-note">Includes 2 exciter drivers, postage included</p>
-                                <a href="https://buy.stripe.com/9B67sLgsl4zOexq2jGgfu00" class="btn-primary">Buy Now — €210 (Active.2)</a>
-                            </div>
-                            <div class="price-option">
-                                <h4>Active.4 (4-Channel)</h4>
-                                <p class="price-large">€280</p>
-                                <p class="price-note">Includes 4 exciter drivers, postage included</p>
-                                <span class="btn-secondary" style="cursor: default; opacity: 0.6;">Currently Unavailable</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <p class="product-desc" style="margin-top: 2rem;">Complete multi-channel vibration speaker system. Turn any surface into a resonating speaker for sonic exploration and sound design.</p>
-
-                <!-- Two-column details section -->
-                <div class="product-details-grid">
-                    <div class="details-column">
-                        <h3>System Includes:</h3>
-                        <ul>
-                            <li>Multi-channel amplifier (USB powered, 5V/1-2A)</li>
-                            <li>Exciter drivers with 3m cables (REAN minijack terminators)</li>
-                            <li>3D-printed enclosures with handles</li>
-                            <li>Mic stand adapters for each exciter</li>
-                            <li>Velcro cable ties</li>
-                            <li>Felt dampening pads</li>
-                            <li>1/4" input sockets (line-level audio)</li>
-                            <li>Carry case</li>
-                        </ul>
-                    </div>
-                    <div class="details-column">
-                        <h3>Specifications:</h3>
-                        <ul>
-                            <li>Frequency response: 300 Hz to 20 kHz</li>
-                            <li>Impedance: 8Ω per driver</li>
-                            <li>Power: 2W per driver</li>
-                        </ul>
-                        <h3>You'll Need:</h3>
-                        <ul>
-                            <li>Audio interface or mixer</li>
-                            <li>1/4" cables</li>
-                            <li>USB charger (5V/1-2A)</li>
-                        </ul>
-                    </div>
+                    </a>
                 </div>
             </div>
         </section>
@@ -286,11 +110,8 @@
     <footer class="footer">
         <div class="container">
             <p>&copy; 2026 Soniphorm. Handcrafted in Donegal, Ireland.</p>
-            <p><a href="https://www.instagram.com/soniphorm" target="_blank">@soniphorm</a></p>
+            <p><a href="https://www.instagram.com/soniphorm" target="_blank" rel="noopener">@soniphorm</a></p>
         </div>
     </footer>
-
-    <script src="js/product-slideshow.js"></script>
-    <script src="js/analytics.js"></script>
 </body>
 </html>
