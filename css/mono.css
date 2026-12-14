@@ -232,7 +232,24 @@ a:hover {
 }
 
 .workshop-featured-hero::after {
-    background-color: rgba(255, 255, 255, 0.86);
+    background-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Banner photos turn full colour on mouse over (tap on touch screens) */
+.workshop-featured-hero::before { transition: filter 0.4s ease; }
+.workshop-featured-hero::after { transition: opacity 0.4s ease; }
+.workshop-featured-hero:hover::before { filter: none; }
+.workshop-featured-hero:hover::after { opacity: 0; }
+
+/* White panel keeps the hero text readable over the photo */
+.workshop-featured-hero .workshop-featured-header {
+    max-width: 640px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 2rem 1.5rem;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
 }
 
 .workshop-featured-header h2 {
@@ -413,6 +430,14 @@ kbd {
 .product-card:hover {
     border-color: #111111;
     transform: none;
+}
+
+/* Software boxes highlight on mouse over */
+.software-card { transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.software-card:hover {
+    background: var(--grey-1);
+    border-color: #111111;
+    box-shadow: 0 0 0 1px #111111;
 }
 
 .product-card .product-card-price,
