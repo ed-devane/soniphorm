@@ -585,3 +585,96 @@ kbd {
 .slideshow-container .slide {
     display: block;
 }
+
+/* Software page: screenshot tiles, text revealed on hover */
+.software-card {
+    position: relative;
+    padding: 0;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    display: flex;
+    flex-direction: column;
+}
+.software-card .badge {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 3;
+    background: #ffffff;
+    margin: 0;
+}
+.software-shot {
+    flex: 1;
+    min-height: 0;
+    background: var(--grey-1);
+    border-bottom: 1px solid var(--border);
+}
+.software-shot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
+}
+.software-shot-empty {
+    background:
+        linear-gradient(var(--border) 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(90deg, var(--border) 1px, transparent 1px) 0 0 / 32px 32px,
+        var(--grey-1);
+}
+.software-card-title {
+    margin: 0;
+    padding: 0.9rem 1.25rem;
+    font-size: 1.1rem;
+    background: #ffffff;
+}
+.software-card-reveal {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1.5rem 1.75rem;
+    background: rgba(255, 255, 255, 0.97);
+    overflow-y: auto;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.software-card-reveal h2 { font-size: 1.3rem; margin-bottom: 0.6rem; }
+.software-card-reveal .software-card-desc { font-size: 0.95rem; line-height: 1.6; margin-bottom: 0.75rem; }
+.software-card-reveal ul { margin-bottom: 1rem; }
+.software-card-reveal ul li { font-size: 0.85rem; padding: 0.15rem 0 0.15rem 1.2rem; }
+.software-card:hover .software-card-reveal,
+.software-card:focus-within .software-card-reveal { opacity: 1; }
+.software-card:hover { background: #ffffff; }
+
+/* Touch screens have no hover: show the text under the picture instead */
+@media (hover: none) {
+    .software-card { aspect-ratio: auto; }
+    .software-shot { flex: none; aspect-ratio: 16 / 9; }
+    .software-card-title { display: none; }
+    .software-card-reveal { position: static; opacity: 1; background: #ffffff; }
+}
+
+/* Centipede tile: the app logo (wordmark + insect) fills the picture area */
+.software-shot-logo { display: flex; align-items: center; justify-content: center; gap: 1.5rem; background: #ffffff; padding: 1rem; }
+.software-shot-logo img { width: auto; height: auto; object-fit: contain; }
+.software-shot-logo .title-wordmark { height: 15%; min-height: 28px; max-width: 40%; }
+.software-shot-logo .title-mark { height: 85%; max-width: 50%; mix-blend-mode: multiply; }
+
+/* Picture shown whole, fitted inside the box (e.g. the Drive board) */
+.software-shot-fit { background: #ffffff; padding: 1rem; }
+.software-shot-fit img { object-fit: contain; object-position: center; }
+
+/* Resonators tile: the four resonator drawings in a row */
+.software-shot-icons { display: flex; align-items: center; justify-content: center; gap: 2%; background: #ffffff; padding: 1rem; }
+.software-shot-icons img { width: 23%; height: auto; max-height: 100%; object-fit: contain; }
+
+.software-shot-center img { object-position: center; }
+
+/* Centipede: the insect alone fills the box; Patcher: whole patch, minimal margin */
+.software-shot-insect { background: #ffffff; }
+.software-shot-insect img { object-fit: cover; object-position: center; mix-blend-mode: multiply; }
+.software-shot-tight { padding: 0.25rem; }
+
+/* Grain Grid: whole pad grid shown, grey matches the screenshot */
+.software-shot-grain { background: #dcdcdc; }
+.software-shot-grain img { object-fit: contain; object-position: center; }

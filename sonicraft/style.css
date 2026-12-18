@@ -3,26 +3,26 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 :root {
-    --bg:         #0a0e1a;
-    --bg2:        #0f1526;
-    --bg3:        #141b2d;
-    --surface:    #1a2236;
-    --border:     #1e293b;
-    --border-lt:  #334155;
-    --text:       #e2e8f0;
-    --text2:      #94a3b8;
-    --text3:      #64748b;
-    --accent:     #0ea5e9;
-    --accent-dim: #0284c7;
-    --green:      #22c55e;
-    --red:        #ef4444;
-    --yellow:     #eab308;
-    --blue:       #3b82f6;
-    --bank0:      #ef4444;
-    --bank1:      #22c55e;
-    --bank2:      #3b82f6;
-    --bank3:      #eab308;
-    --radius:     4px;
+    --bg:         #ffffff;
+    --bg2:        #ffffff;
+    --bg3:        #f4f4f4;
+    --surface:    #ececec;
+    --border:     #d9d9d9;
+    --border-lt:  #b5b5b5;
+    --text:       #111111;
+    --text2:      #555555;
+    --text3:      #8a8a8a;
+    --accent:     #111111;
+    --accent-dim: #333333;
+    --green:      #1f9d55;
+    --red:        #d92d2d;
+    --yellow:     #d9a406;
+    --blue:       #2563eb;
+    --bank0:      #e0392d;
+    --bank1:      #1f9d55;
+    --bank2:      #2f6fe0;
+    --bank3:      #e0a400;
+    --radius:     2px;
     --mono:       'JetBrains Mono', 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
 }
 
@@ -105,7 +105,7 @@ html, body {
 .mode-btn:hover { color: var(--text2); }
 .mode-btn.active {
     background: var(--accent);
-    color: #000;
+    color: #fff;
 }
 .icon-btn {
     background: none; border: none; color: var(--text2);
@@ -125,11 +125,11 @@ html, body {
    keeps the default .mode-btn pointer/hover. */
 .scm-indicator.connected {
     background: var(--green) !important;
-    color: #000 !important;
+    color: #fff !important;
 }
 .scm-indicator.msc-mode {
     background: var(--yellow) !important;
-    color: #000 !important;
+    color: #fff !important;
 }
 .scm-indicator.loading {
     animation: scm-indicator-loading-pulse 0.9s ease-in-out infinite;
@@ -257,8 +257,8 @@ main {
     z-index: 1;
 }
 .debug-console-copy:active { background: var(--bg3); }
-.debug-console-copy.copied { background: var(--green); color: #000; border-color: var(--green); }
-.debug-console-copy.relay-on { background: var(--accent); color: #000; border-color: var(--accent); }
+.debug-console-copy.copied { background: var(--green); color: #fff; border-color: var(--green); }
+.debug-console-copy.relay-on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .debug-console pre {
     margin: 0;
     font-family: 'JetBrains Mono', monospace;
@@ -610,7 +610,7 @@ main {
     left: 5px;
     font-size: 7px;
     line-height: 1;
-    color: rgba(253, 224, 71, 0.85);
+    color: var(--text3);
     pointer-events: none;
     z-index: 1;
 }
@@ -1181,7 +1181,7 @@ main {
 .mode-toggle-opt:hover { color: var(--text2); }
 .mode-toggle-opt.active {
     background: var(--accent);
-    color: #000;
+    color: #fff;
 }
 .tb.rev-on {
     background: var(--yellow) !important;
@@ -1294,7 +1294,7 @@ main {
 }
 .param-toggle.active {
     background: var(--green) !important;
-    color: #000 !important;
+    color: #fff !important;
     border-color: var(--green) !important;
 }
 
@@ -1433,7 +1433,7 @@ main {
 }
 .env-pitch-enable:hover {
     background: var(--accent);
-    color: #000;
+    color: #fff;
 }
 .env-pitch-enable[hidden] { display: none; }
 .env-values {
@@ -1722,7 +1722,7 @@ main {
 }
 .seq-sample-row .seq-toggle-btn.on {
     background: var(--accent);
-    color: #000;
+    color: #fff;
     border-color: var(--accent);
 }
 .seq-sample-row .seq-solo-btn,
@@ -1877,7 +1877,7 @@ main {
 }
 .tb.keys-on {
     background: var(--accent) !important;
-    color: #000 !important;
+    color: #fff !important;
     border-color: var(--accent) !important;
 }
 
@@ -2268,3 +2268,20 @@ main {
     border-radius: var(--radius);
 }
 
+
+
+/* === Monochrome light theme overrides (match the rest of the site) === */
+.header-brand img { filter: none; }
+.header-title { color: var(--text); }
+.slot-kit, .slot-kit-sub { background: var(--bg3); border-color: var(--border-lt); }
+.slot { background: var(--bg); }
+.slot.selected[data-bank="0"] { background: rgba(224,57,45,0.07); }
+.slot.selected[data-bank="1"] { background: rgba(31,157,85,0.07); }
+.slot.selected[data-bank="2"] { background: rgba(47,111,224,0.07); }
+.slot.selected[data-bank="3"] { background: rgba(224,164,0,0.09); }
+.kit-mode .slot { background: var(--bg3); border-color: var(--border-lt); }
+.kit-mode .slot:hover { background: var(--surface); }
+.kit-mode .slot.pad-selected { border-color: var(--text); background: var(--bg); }
+.project-progress-overlay { background: rgba(255, 255, 255, 0.88); }
+.slot.pad-selected { background: rgba(0, 0, 0, 0.05) !important; border-color: var(--text) !important; box-shadow: none; }
+input[type=range] { accent-color: #111111; }

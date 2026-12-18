@@ -687,14 +687,14 @@ class App {
                 miniCanvas.height = miniCanvas.clientHeight;
                 ctx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
             } else if (slot.hasAudio && slot.peaks) {
-                const color = isSelected ? 'rgba(255,255,255,0.8)' : 'rgba(14,165,233,0.6)';
+                const color = isSelected ? 'rgba(17,17,17,0.9)' : 'rgba(17,17,17,0.5)';
                 WaveformRenderer.drawMiniFromPeaks(miniCanvas, slot.peaks, color);
             } else if (slot._deviceRecording && slot.peaks) {
                 // Low-res placeholder built from streamed MTR levels, not real audio --
                 // same drawing code as a genuine recording, distinct color so it still
                 // reads as "not the real waveform yet" (replaced wholesale by real
                 // peaks once actual audio is ever pulled in, e.g. future MSC import).
-                const color = isSelected ? 'rgba(255,255,255,0.7)' : 'rgba(59,130,246,0.6)';
+                const color = isSelected ? 'rgba(17,17,17,0.8)' : 'rgba(47,111,224,0.6)';
                 WaveformRenderer.drawMiniFromPeaks(miniCanvas, slot.peaks, color);
             } else if (slot._deviceRecording) {
                 // No peaks captured for this one (e.g. meter stream dropped mid-take) --
@@ -2878,7 +2878,7 @@ class App {
                 if (playSlot && playSlot.peaks) {
                     document.getElementById('waveform-empty').hidden = true;
                     const mainCanvas = document.getElementById('waveform');
-                    if (mainCanvas) WaveformRenderer.drawMiniFromPeaks(mainCanvas, playSlot.peaks, 'rgba(34,197,94,0.7)');
+                    if (mainCanvas) WaveformRenderer.drawMiniFromPeaks(mainCanvas, playSlot.peaks, 'rgba(31,157,85,0.8)');
                 }
                 break;
             }
@@ -3507,7 +3507,7 @@ class App {
             const miniCanvas = el.querySelector('.slot-mini canvas');
             if (meta && meta.hasAudio && meta.peaks) {
                 const isSelected = i === this._kitSelectedSub;
-                const color = isSelected ? 'rgba(255,255,255,0.8)' : 'rgba(14,165,233,0.6)';
+                const color = isSelected ? 'rgba(17,17,17,0.9)' : 'rgba(17,17,17,0.5)';
                 WaveformRenderer.drawMiniFromPeaks(miniCanvas, meta.peaks, color);
             } else {
                 const ctx = miniCanvas.getContext('2d');

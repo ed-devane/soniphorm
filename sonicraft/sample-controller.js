@@ -664,7 +664,7 @@ class SampleController {
         ctx.lineTo(x3, ySus);
         ctx.lineTo(x4, yBot);
         ctx.closePath();
-        const accentColor = envType === 'pitch' ? '234,179,8' : '14,165,233';
+        const accentColor = envType === 'pitch' ? '217,164,6' : '0,0,0';
         ctx.fillStyle = `rgba(${accentColor},0.08)`;
         ctx.fill();
 
@@ -687,7 +687,7 @@ class SampleController {
         }
 
         // Draw curve
-        const strokeColor = envType === 'pitch' ? '#eab308' : '#0ea5e9';
+        const strokeColor = envType === 'pitch' ? '#d9a406' : '#111111';
         ctx.strokeStyle = strokeColor;
         ctx.lineWidth = 2;
         ctx.lineJoin = 'round';
@@ -700,7 +700,7 @@ class SampleController {
         ctx.stroke();
 
         // Draw nodes
-        const nodeColor = envType === 'pitch' ? '#eab308' : '#0ea5e9';
+        const nodeColor = envType === 'pitch' ? '#d9a406' : '#111111';
         const nodeArr = this[nodes];
         for (let i = 0; i < nodeArr.length; i++) {
             const n = nodeArr[i];
@@ -941,7 +941,7 @@ class SampleController {
         const blackKeyHeight = h * 0.6;
 
         // Background
-        ctx.fillStyle = '#0a0e1a';
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
 
         // Draw white keys first
@@ -982,7 +982,7 @@ class SampleController {
                 if (n + 1 < totalNotes && isBlack[(n + 1) % 12]) {
                     const x = (whiteIdx + 1) * whiteKeyWidth - blackKeyWidth / 2;
                     const isHeldBlack = (n + 1 === this._chromaticHeldNote);
-                    ctx.fillStyle = isHeldBlack ? '#0ea5e9' : '#1a1a1a';
+                    ctx.fillStyle = isHeldBlack ? '#555555' : '#1a1a1a';
                     ctx.fillRect(x, 0, blackKeyWidth, blackKeyHeight);
                     ctx.strokeStyle = '#333';
                     ctx.lineWidth = 1;

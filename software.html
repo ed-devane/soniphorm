@@ -7,7 +7,7 @@
     <title>Software - Soniphorm</title>
     <link rel="icon" href="favicon.png">
     <link rel="stylesheet" href="css/styles.css?v=5">
-    <link rel="stylesheet" href="css/mono.css?v=8">
+    <link rel="stylesheet" href="css/mono.css?v=22">
 </head>
 <body>
     <header class="header">
@@ -39,46 +39,109 @@
                 <div class="software-grid">
 
                     <div class="software-card">
-                        <h2>Patcher</h2>
-                        <p class="software-card-desc">Visual patching environment for designing audio patches on Soniphorm hardware. Connect your device via USB, build a patch, and upload — no coding required.</p>
-                        <ul>
-                            <li>Visual node-based patch editor</li>
-                            <li>One-click upload to hardware via USB</li>
-                            <li>Works with Smart Contact Mic Kit and Eurorack modules</li>
-                        </ul>
-                        <div class="software-card-actions">
-                            <a href="patcher/" class="btn-launch">Launch Patcher</a>
-                            <a href="docs/" class="btn-secondary">Documentation</a>
+                        <div class="software-shot software-shot-fit software-shot-tight"><img src="images/software-patcher.jpg" alt="Smart Contact Mic Patcher interface" loading="lazy"></div>
+                        <h2 class="software-card-title">Smart Contact Mic Patcher</h2>
+                        <div class="software-card-reveal">
+                            <h2>Smart Contact Mic Patcher</h2>
+                            <p class="software-card-desc">Visual patching environment for designing audio patches on Soniphorm hardware. Connect your device via USB, build a patch, and upload. No coding required.</p>
+                            <ul>
+                                <li>Visual node-based patch editor</li>
+                                <li>One-click upload to hardware via USB</li>
+                                <li>Works with Smart Contact Mic Kit and Eurorack modules</li>
+                            </ul>
+                            <div class="software-card-actions">
+                                <a href="patcher/" class="btn-launch">Launch Patcher</a>
+                                <a href="docs/" class="btn-secondary">Documentation</a>
+                            </div>
                         </div>
                     </div>
 
                     <div class="software-card">
                         <span class="badge">Beta</span>
-                        <h2>SoniCraft</h2>
-                        <p class="software-card-desc">Browser-based audio recorder, sample editor, sampler, and step sequencer. Record, slice, process, and sequence sounds — all from your phone or laptop, online or offline.</p>
-                        <ul>
-                            <li>16-slot sample grid with bank colour coding</li>
-                            <li>Waveform editor with trim, fade, reverse, normalise</li>
-                            <li>Record direct from your mic — no installs needed</li>
-                            <li>Works offline as a PWA — install to your home screen</li>
-                        </ul>
-                        <div class="software-card-actions">
-                            <a href="sonicraft/index.html" class="btn-launch">Launch SoniCraft</a>
-                            <a href="sonicraft-docs.html" class="btn-secondary">Documentation</a>
+                        <div class="software-shot"><img src="images/software-sonicraft.jpg" alt="SoniCraft interface" loading="lazy"></div>
+                        <h2 class="software-card-title">SoniCraft</h2>
+                        <div class="software-card-reveal">
+                            <h2>SoniCraft</h2>
+                            <p class="software-card-desc">Browser-based audio recorder, sample editor, sampler, and step sequencer. Record, slice, process, and sequence sounds from your phone or laptop, online or offline.</p>
+                            <ul>
+                                <li>16-slot sample grid with bank colour coding</li>
+                                <li>Waveform editor with trim, fade, reverse, normalise</li>
+                                <li>Record direct from your mic, no installs needed</li>
+                                <li>Works offline as a PWA, install to your home screen</li>
+                            </ul>
+                            <div class="software-card-actions">
+                                <a href="sonicraft/index.html" class="btn-launch">Launch SoniCraft</a>
+                                <a href="sonicraft-docs.html" class="btn-secondary">Documentation</a>
+                            </div>
                         </div>
                     </div>
 
                     <div class="software-card">
                         <span class="badge">Beta</span>
-                        <h2>Centipede</h2>
-                        <p class="software-card-desc">A browser-based modular patcher for learning interaction design and subtractive synthesis. Wire virtual pots, buttons, and encoders to a Web Audio synth engine — no installs, no code required.</p>
-                        <ul>
-                            <li>21 module types — oscillators, filters, sequencers, granular processing, and more</li>
-                            <li>Structured, beginner-safe patching — no free-form code</li>
-                            <li>Guided lessons plus an unrestricted Sandbox mode</li>
-                        </ul>
-                        <div class="software-card-actions">
-                            <a href="centipede/" class="btn-launch">Launch Centipede</a>
+                        <div class="software-shot software-shot-insect"><img src="images/centipede-mark.png" alt="Centipede"></div>
+                        <h2 class="software-card-title">Soniphorm Centipede</h2>
+                        <div class="software-card-reveal">
+                            <h2>Soniphorm Centipede</h2>
+                            <p class="software-card-desc">A browser-based modular patcher for learning interaction design and subtractive synthesis. Wire virtual pots, buttons, and encoders to a Web Audio synth engine. No installs, no code required.</p>
+                            <ul>
+                                <li>21 module types: oscillators, filters, sequencers, granular processing, and more</li>
+                                <li>Structured, beginner-safe patching, no free-form code</li>
+                                <li>Guided lessons plus an unrestricted Sandbox mode</li>
+                            </ul>
+                            <div class="software-card-actions">
+                                <a href="centipede/" class="btn-launch">Launch Centipede</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="software-card">
+                        <div class="software-shot software-shot-fit"><img src="software/drive/board.png" alt="Soniphorm Drive circuit board" loading="lazy"></div>
+                        <h2 class="software-card-title">Soniphorm Drive</h2>
+                        <div class="software-card-reveal">
+                            <h2>Soniphorm Drive</h2>
+                            <p class="software-card-desc">A PCB that drives motors and solenoids from MIDI. Configure the board right here in your browser, then play it from your sequencer, controller or other Soniphorm gear.</p>
+                            <ul>
+                                <li>MIDI in over hardware TRS (type A), USB MIDI, or wirelessly with ESP-NOW</li>
+                                <li>Four H-bridges on an ESP32: 4 bidirectional motors, 8 unidirectional motors or 8 solenoids, or any mix</li>
+                                <li>Works well with the rest of the Soniphorm range</li>
+                            </ul>
+                            <div class="software-card-actions">
+                                <a href="software/drive/" class="btn-launch">Configure Drive</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="software-card">
+                        <div class="software-shot software-shot-icons" role="img" aria-label="Line, Spiral, Plane: string, spring, plate and harp"><img src="images/resonators/wire.svg" alt=""><img src="images/resonators/spring.svg" alt=""><img src="images/resonators/plate.svg" alt=""><img src="images/resonators/harp.svg" alt=""></div>
+                        <h2 class="software-card-title">Line, Spiral, Plane</h2>
+                        <div class="software-card-reveal">
+                            <h2>Line, Spiral, Plane</h2>
+                            <p class="software-card-desc">Send any sound to exciters attached to real resonators in the Soniphorm Sound Craft Studio. It plays through a string, spring, plate or piano harp, is recorded with a contact mic, and the result is sent back to you.</p>
+                            <ul>
+                                <li>Choose a long string, spring, plate or piano harp</li>
+                                <li>Upload a file or record straight from your browser, up to 60 seconds</li>
+                                <li>Listen to what the resonator hears and download it</li>
+                            </ul>
+                            <div class="software-card-actions">
+                                <a href="https://resonator.soniphorm.com" class="btn-launch" target="_blank" rel="noopener">Launch Line, Spiral, Plane</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="software-card">
+                        <span class="badge">New</span>
+                        <div class="software-shot software-shot-grain"><img src="images/software-graingrid.jpg" alt="Grain Grid interface" loading="lazy"></div>
+                        <h2 class="software-card-title">Grain Grid</h2>
+                        <div class="software-card-reveal">
+                            <h2>Grain Grid</h2>
+                            <p class="software-card-desc">A granular sampler and sound manipulator that runs in your web browser. Load a sound, play it across the grid and reshape it into new textures.</p>
+                            <ul>
+                                <li>Browser based, no installs</li>
+                                <li>Granular sampling and sound manipulation on a playable grid</li>
+                            </ul>
+                            <div class="software-card-actions">
+                                <a href="https://graingrid.soniphorm.com" class="btn-launch" target="_blank" rel="noopener">Launch Grain Grid</a>
+                            </div>
                         </div>
                     </div>
 

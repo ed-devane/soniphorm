@@ -9,20 +9,20 @@
 // the primary buffer for now -- extra tracks are display-only until that's built.
 
 const COLORS = {
-    background: '#0a0e1a',
-    deadZone: '#040609',
-    deadZoneBorder: 'rgba(255, 255, 255, 0.12)',
-    waveform: '#0ea5e9',
-    centerLine: '#1e293b',
-    selectionFill: 'rgba(14, 165, 233, 0.12)',
-    selectionDim: 'rgba(0, 0, 0, 0.45)',
-    selectionEdge: 'rgba(14, 165, 233, 0.7)',
-    cursor: '#ffffff',
-    miniWaveform: 'rgba(14, 165, 233, 0.6)',
-    emptyText: 'rgba(255, 255, 255, 0.25)',
-    loopFill: 'rgba(34, 197, 94, 0.12)',
-    loopEdge: 'rgba(34, 197, 94, 0.7)',
-    loopEdgeActive: 'rgba(34, 197, 94, 1.0)',
+    background: '#ffffff',
+    deadZone: '#efefef',
+    deadZoneBorder: 'rgba(0, 0, 0, 0.12)',
+    waveform: '#111111',
+    centerLine: '#d9d9d9',
+    selectionFill: 'rgba(0, 0, 0, 0.07)',
+    selectionDim: 'rgba(255, 255, 255, 0.7)',
+    selectionEdge: 'rgba(0, 0, 0, 0.75)',
+    cursor: '#111111',
+    miniWaveform: 'rgba(17, 17, 17, 0.65)',
+    emptyText: 'rgba(0, 0, 0, 0.3)',
+    loopFill: 'rgba(31, 157, 85, 0.12)',
+    loopEdge: 'rgba(31, 157, 85, 0.7)',
+    loopEdgeActive: 'rgba(31, 157, 85, 1.0)',
 };
 
 const DEAD_ZONE = 0.05;
@@ -734,7 +734,7 @@ class WaveformRenderer {
         const top = centerY - bandHeight / 2;
 
         ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         let drawing = false;
@@ -775,8 +775,8 @@ class WaveformRenderer {
         const endSec = startSec + totalSecondsVisible;
 
         ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
         ctx.font = '9px "JetBrains Mono", monospace';
         ctx.textBaseline = 'bottom';
         ctx.lineWidth = 1;
@@ -806,8 +806,8 @@ class WaveformRenderer {
         const targetTicks = Math.max(2, Math.floor(w / 70));
         const intervalSec = WaveformRenderer._niceTickInterval(totalSeconds / targetTicks);
         ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
         ctx.font = '9px "JetBrains Mono", monospace';
         ctx.textBaseline = 'bottom';
         ctx.lineWidth = 1;
@@ -874,7 +874,7 @@ class WaveformRenderer {
         const startActive = this._draggingSelMarker === 'start';
         const endActive   = this._draggingSelMarker === 'end';
         if (left >= 0 && left <= w) {
-            ctx.fillStyle = startActive ? 'rgba(14,165,233,1)' : 'rgba(14,165,233,0.75)';
+            ctx.fillStyle = startActive ? 'rgba(0,0,0,1)' : 'rgba(0,0,0,0.75)';
             ctx.beginPath();
             ctx.moveTo(left, h);
             ctx.lineTo(left + 10, h - 8);
@@ -883,7 +883,7 @@ class WaveformRenderer {
             ctx.fill();
         }
         if (right >= 0 && right <= w) {
-            ctx.fillStyle = endActive ? 'rgba(14,165,233,1)' : 'rgba(14,165,233,0.75)';
+            ctx.fillStyle = endActive ? 'rgba(0,0,0,1)' : 'rgba(0,0,0,0.75)';
             ctx.beginPath();
             ctx.moveTo(right, h);
             ctx.lineTo(right - 10, h - 8);

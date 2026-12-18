@@ -1,8 +1,8 @@
-const CACHE_NAME = 'soniphorm-sonicraft-v192';
+const CACHE_NAME = 'soniphorm-sonicraft-v196';
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=192',
+  './style.css?v=196',
   './app.js',
   './audio-engine.js',
   './waveform.js',
