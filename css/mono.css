@@ -227,6 +227,10 @@ a:hover {
     filter: grayscale(1) contrast(1.1);
 }
 
+.instrument-workshop-hero::before {
+    background-image: url('../images/instrument-building-wide.jpg');
+}
+
 .scm-workshop-hero::before {
     background-image: url('../images/smartContactMic_web.jpg');
 }
@@ -678,3 +682,84 @@ kbd {
 /* Grain Grid: whole pad grid shown, grey matches the screenshot */
 .software-shot-grain { background: #dcdcdc; }
 .software-shot-grain img { object-fit: contain; object-position: center; }
+
+/* ================= Homepage: entry points, workshops, free tools ================= */
+.home-entry { padding: 1.5rem 0 0; }
+.home-entry .container,
+.home-workshop-list,
+.home-tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.home-entry-item,
+.home-workshop,
+.home-tool { border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; }
+.home-entry-item:hover,
+.home-workshop:hover,
+.home-tool:hover { border-color: #111111; background: var(--grey-1); color: #111111; }
+.home-entry-item { display: flex; flex-direction: column; text-align: center; overflow: hidden; }
+.home-entry-item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-bottom: 1px solid var(--border); }
+.home-entry-item span { padding: 1.1rem 1rem 1.3rem; font-size: 1rem; line-height: 1.5; color: var(--text-secondary); }
+.home-entry-item strong { display: block; font-size: 1.6rem; font-weight: 400; color: #111111; margin-bottom: 0.25rem; }
+.home-workshops, .home-tools { padding: 2.5rem 0; text-align: center; }
+.home-workshops h2, .home-tools h2 { margin-bottom: 1.25rem; }
+.home-tools { border-top: 1px solid var(--border); }
+.home-tools p { margin-top: 1.25rem; font-size: 0.9rem; }
+.home-workshop { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 1.25rem; text-align: left; }
+.home-workshop-date { font-family: var(--mono); font-size: 1rem; }
+.home-workshop h3 { font-size: 1.3rem; }
+.home-workshop p { font-size: 0.9rem; color: var(--text-secondary); }
+.home-workshop-price { margin-top: auto; font-family: var(--mono); font-size: 0.8rem; }
+.home-workshop .badge { margin: 0; background: #111111; color: #ffffff; }
+.home-tool-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.home-tool { overflow: hidden; }
+.home-tool img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--border); }
+.home-tool img.fit { object-fit: contain; object-position: center; padding: 0.4rem; }
+.home-tool span { display: block; padding: 0.6rem 0.4rem; font-size: 0.85rem; }
+.home-workshops, .home-tools { scroll-margin-top: 90px; }
+.workshop-link { margin: 0.9rem 0; font-size: 0.85rem; }
+.software-card-further { font-size: 0.85rem; margin-bottom: 0.9rem; }
+.software-signup { text-align: center; padding: 0 0 3rem; }
+
+@media (max-width: 768px) {
+    .home-entry .container,
+    .home-workshop-list { grid-template-columns: minmax(0, 1fr); }
+    .home-entry-item img { aspect-ratio: 3 / 2; }
+    .home-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.home-tool .home-tool-icons { display: grid; grid-template-columns: 1fr 1fr; place-items: center; gap: 0.4rem; aspect-ratio: 4 / 3; padding: 0.6rem; border-bottom: 1px solid var(--border); }
+.home-tool .home-tool-icons img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border: 0; padding: 0; }
+
+/* Hover panels: taller tiles and tighter text so the launch buttons stay visible */
+@media (hover: hover) {
+    .software-card { aspect-ratio: 5 / 4; }
+    .software-card-reveal { padding: 1.1rem 1.4rem; }
+    .software-card-reveal h2 { margin-bottom: 0.4rem; }
+    .software-card-reveal .software-card-desc { font-size: 0.85rem; line-height: 1.5; margin-bottom: 0.5rem; }
+    .software-card-reveal ul { margin-bottom: 0.5rem; }
+    .software-card-reveal ul li { font-size: 0.8rem; line-height: 1.45; padding-top: 0.05rem; padding-bottom: 0.05rem; }
+    .software-card-further { margin-bottom: 0.6rem; }
+    .software-shot-insect img { object-fit: contain; }
+}
+@media (hover: hover) {
+    .software-card-actions { gap: 0.5rem; }
+    .software-card-actions a { padding: 0.55rem 0.8rem; letter-spacing: 0.08em; }
+}
+
+/* Hardware entry box: photos take turns (9s each, 1.5s crossfade), pause on hover */
+.home-slides { display: grid; isolation: isolate; }
+.home-slides a { grid-area: 1 / 1; position: relative; min-width: 0; opacity: 0; visibility: hidden; animation: home-slide 36s linear infinite; mix-blend-mode: plus-lighter; }
+.home-slides a:nth-child(1) { animation-delay: calc(var(--offset, 0s) - 0s); }
+.home-slides a:nth-child(2) { animation-delay: calc(var(--offset, 0s) - 27s); }
+.home-slides a:nth-child(3) { animation-delay: calc(var(--offset, 0s) - 18s); }
+.home-slides a:nth-child(4) { animation-delay: calc(var(--offset, 0s) - 9s); }
+.home-entry:hover .home-slides a { animation-play-state: paused; }
+.home-slides img.fit { object-fit: contain; background: var(--grey-1); }
+.home-slides em { position: absolute; left: 0.5rem; bottom: 0.5rem; padding: 0.15rem 0.5rem; background: #ffffff; border: 1px solid var(--border); font-style: normal; font-family: var(--mono); font-size: 0.7rem; }
+.home-slides-caption { text-decoration: none; padding: 1.1rem 1rem 1.3rem; line-height: 1.5; color: var(--text-secondary); }
+@keyframes home-slide { 0%, 20.83% { opacity: 1; visibility: visible; } 25%, 95.83% { opacity: 0; visibility: hidden; } 100% { opacity: 1; visibility: visible; } }
+@media (prefers-reduced-motion: reduce) {
+    .home-slides a { animation: none; }
+    .home-slides a:first-child { opacity: 1; visibility: visible; }
+}
+
+/* One box changes every 3s: left, middle, right */
+.home-entry-item:nth-child(1) { --offset: -6s; }
+.home-entry-item:nth-child(2) { --offset: -3s; }

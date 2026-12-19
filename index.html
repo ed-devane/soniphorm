@@ -7,7 +7,7 @@
     <title>Soniphorm - Tools for Sonic Exploration</title>
     <link rel="icon" href="favicon.png">
     <link rel="stylesheet" href="css/styles.css?v=5">
-    <link rel="stylesheet" href="css/mono.css?v=8">
+    <link rel="stylesheet" href="css/mono.css?v=23">
 </head>
 <body>
     <header class="header">
@@ -43,112 +43,98 @@
         </section>
         -->
 
-        <!-- Product Carousel -->
-        <section class="carousel-section">
+        <!-- Entry points -->
+        <section class="home-entry">
             <div class="container">
-                <div class="carousel">
-                    <div class="carousel-track">
-                        <!-- Product 1: SCM Porta -->
-                        <div class="carousel-slide active">
-                            <div class="product-showcase">
-                                <div class="product-image">
-                                    <img class="img-fit" src="images/SoniphormSCM_Porta.jpg" alt="SCM Porta - standalone portable instrument">
-                                </div>
-                                <div class="product-info">
-                                    <h3>SCM Porta</h3>
-                                    <p class="badge">Now Available</p>
-                                    <p class="product-description">A playground for contact mics: plug in your headphones and hear the world through a contact mic. A fully standalone, portable device with onboard controls, a rechargeable battery, and MIDI in and out, so you can play and patch it without a phone or laptop.</p>
-                                    <div class="pricing">
-                                        <span class="price">€250</span> <span class="price-note">+ shipping</span>
-                                    </div>
-                                    <a href="products/scm-porta.html" class="btn-primary">Learn More</a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Product 2: Smart Contact Mic DIY Kit -->
-                        <div class="carousel-slide">
-                            <div class="product-showcase">
-                                <div class="product-image">
-                                    <img src="images/smartContactMic.jpg" alt="Smart Contact Mic DIY Kit">
-                                </div>
-                                <div class="product-info">
-                                    <h3>Smart Contact Mic DIY Kit</h3>
-                                    <p class="badge">Now Available</p>
-                                    <p class="product-description">A tiny embeddable audio effects processor. Connect a contact mic, design real-time effects in a visual patcher, upload over Bluetooth. No coding required. Built for instrument makers, sound designers, and installation artists. Limited first batch of 90 boards.</p>
-                                    <div class="pricing">
-                                        <span class="price">€120</span> <span class="price-note">+ shipping</span>
-                                    </div>
-                                    <a href="products/smart-contact-mic.html" class="btn-primary">Learn More</a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Product 3: Active Magnetic Contact Mic -->
-                        <div class="carousel-slide">
-                            <div class="product-showcase">
-                                <div class="product-image">
-                                    <img src="images/active-contact-mic.jpg" alt="Active Magnetic Contact Microphone" onerror="this.src='images/placeholder.svg'">
-                                </div>
-                                <div class="product-info">
-                                    <h3>Active Magnetic Contact Microphone</h3>
-                                    <p class="product-description">Professional contact microphone with built-in preamp. XLR output, requires 48V phantom power. Enhanced low-frequency response for field recording and instrument amplification.</p>
-                                    <div class="pricing">
-                                        <span class="price">€115</span> <span class="price-note">single</span> |
-                                        <span class="price">€200</span> <span class="price-note">pair, shipping included</span>
-                                    </div>
-                                    <a href="products/active-contact-mic.html" class="btn-primary">View & Buy</a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Product 4: Active Exciter System -->
-                        <div class="carousel-slide">
-                            <div class="product-showcase">
-                                <div class="product-image">
-                                    <img src="images/active-exciter.jpg" alt="Active Exciter System" onerror="this.src='images/placeholder.svg'">
-                                </div>
-                                <div class="product-info">
-                                    <h3>Active Exciter System</h3>
-                                    <p class="product-description">Complete multi-channel vibration speaker system. Includes amplifier, exciters on 3m leads, mic stand adapters, and carry case. Turn any surface into a speaker.</p>
-                                    <div class="pricing">
-                                        <span class="price">€210</span> <span class="price-note">Active.2 (2-channel)</span><br>
-                                        <span class="price-note">Active.4 (4-channel): currently unavailable</span>
-                                    </div>
-                                    <a href="products/active-exciter.html" class="btn-primary">View & Buy</a>
-                                </div>
-                            </div>
-                        </div>
+                <div class="home-entry-item">
+                    <div class="home-slides">
+                        <a href="instrument-building-workshop.html"><img src="images/instrument-building.jpg" alt=""><em>Instrument Building</em></a>
+                        <a href="smart-contact-mic-workshop.html"><img src="images/smart-contact-mic-workshop-kit.jpg" alt=""><em>Smart Contact Mic</em></a>
+                        <a href="motors-workshop.html"><img class="fit" src="software/drive/board.png" alt=""><em>Motors and Mechanisms</em></a>
+                        <a href="workshops.html"><img src="images/soniphorm-studio-open-day-28_02_2614.jpg" alt=""><em>Studio open day</em></a>
                     </div>
-
-                    <!-- Carousel Controls -->
-                    <button class="carousel-btn prev" aria-label="Previous product">&lsaquo;</button>
-                    <button class="carousel-btn next" aria-label="Next product">&rsaquo;</button>
-
-                    <!-- Carousel Dots -->
-                    <div class="carousel-dots">
-                        <button class="dot active" data-slide="0"></button>
-                        <button class="dot" data-slide="1"></button>
-                        <button class="dot" data-slide="2"></button>
-                        <button class="dot" data-slide="3"></button>
+                    <a class="home-slides-caption" href="#workshops"><strong>Workshops</strong>Build something, live on Zoom.</a>
+                </div>
+                <div class="home-entry-item">
+                    <div class="home-slides">
+                        <a href="products/scm-porta.html"><img src="images/SoniphormSCM_Porta.jpg" alt=""><em>SCM Porta</em></a>
+                        <a href="products/smart-contact-mic.html"><img src="images/smartContactMic.jpg" alt=""><em>Smart Contact Mic</em></a>
+                        <a href="products/active-contact-mic.html"><img src="images/active-contact-mic.jpg" alt=""><em>Active Contact Mic</em></a>
+                        <a href="products/active-exciter.html"><img src="images/active-exciter.jpg" alt=""><em>Active Exciter</em></a>
                     </div>
+                    <a class="home-slides-caption" href="products.html"><strong>Hardware</strong>Contact mics, exciters and instruments.</a>
+                </div>
+                <div class="home-entry-item">
+                    <div class="home-slides">
+                        <a href="patcher/"><img src="images/software-patcher.jpg" alt=""><em>Patcher</em></a>
+                        <a href="sonicraft/index.html"><img src="images/software-sonicraft.jpg" alt=""><em>SoniCraft</em></a>
+                        <a href="centipede/"><img class="fit" src="images/centipede-mark.png" alt=""><em>Centipede</em></a>
+                        <a href="https://graingrid.soniphorm.com" target="_blank" rel="noopener"><img class="fit" src="images/software-graingrid.jpg" alt=""><em>Grain Grid</em></a>
+                    </div>
+                    <a class="home-slides-caption" href="#free-tools"><strong>Free tools</strong>Open in your browser, no sign-up.</a>
                 </div>
             </div>
         </section>
 
-        <!-- Workshop Announcement -->
-        <section class="workshop-featured-hero">
+        <!-- Dated workshops, soonest first. Remove each one once its date passes. -->
+        <section class="home-workshops" id="workshops">
             <div class="container">
-                <div class="workshop-featured-header" style="margin-bottom: 0;">
-                    <span class="badge">Online Workshop &middot; New</span>
-                    <h2>Motors and Mechanisms 101 for Artists</h2>
-                    <p class="workshop-featured-location">An easy way for artists to work with motors.</p>
-                    <p class="workshop-featured-dates">Online on Zoom &middot; Saturday 13 February &middot; 2 hours</p>
-                    <p class="workshop-featured-venue"><strong>From €75, including the Soniphorm Drive board</strong></p>
-                    <div style="margin-top: 1.5rem;">
-                        <a href="workshops.html#motors-and-mechanisms" class="btn-primary">Find Out More</a>
-                    </div>
+                <h2>Upcoming Online Workshops</h2>
+                <div class="home-workshop-list">
+                    <a class="home-workshop" href="instrument-building-workshop.html">
+                        <span class="home-workshop-date">Sat 16 January</span>
+                        <h3>Instrument Building</h3>
+                        <p>Instruments you can make from everyday materials, and sound demystified.</p>
+                        <span class="home-workshop-price">&euro;30</span>
+                    </a>
+                    <a class="home-workshop" href="smart-contact-mic-workshop.html">
+                        <span class="home-workshop-date">Sat 23 January</span>
+                        <span class="badge">Nearly Sold Out</span>
+                        <h3>Smart Contact Mic</h3>
+                        <p>Make objects listen, play and respond, with no code needed.</p>
+                        <span class="home-workshop-price">Kit + workshop &euro;120 plus postage</span>
+                    </a>
+                    <a class="home-workshop" href="motors-workshop.html">
+                        <span class="home-workshop-date">Sat 13 February</span>
+                        <h3>Motors and Mechanisms 101</h3>
+                        <p>An easy way for artists to work with motors.</p>
+                        <span class="home-workshop-price">From &euro;75, board included, plus postage</span>
+                    </a>
                 </div>
+            </div>
+        </section>
+
+        <!-- Free tools -->
+        <section class="home-tools" id="free-tools">
+            <div class="container">
+                <h2>Free tools, open in your browser</h2>
+                <div class="home-tool-grid">
+                    <a class="home-tool" href="patcher/">
+                        <img class="fit" src="images/software-patcher.jpg" alt="" loading="lazy">
+                        <span>Smart Contact Mic Patcher</span>
+                    </a>
+                    <a class="home-tool" href="sonicraft/index.html">
+                        <img src="images/software-sonicraft.jpg" alt="" loading="lazy">
+                        <span>SoniCraft</span>
+                    </a>
+                    <a class="home-tool" href="centipede/">
+                        <img class="fit" src="images/centipede-mark.png" alt="" loading="lazy">
+                        <span>Centipede</span>
+                    </a>
+                    <a class="home-tool" href="software/drive/">
+                        <img class="fit" src="software/drive/board.png" alt="" loading="lazy">
+                        <span>Drive Programmer</span>
+                    </a>
+                    <a class="home-tool" href="https://resonator.soniphorm.com" target="_blank" rel="noopener">
+                        <span class="home-tool-icons"><img src="images/resonators/wire.svg" alt=""><img src="images/resonators/spring.svg" alt=""><img src="images/resonators/plate.svg" alt=""><img src="images/resonators/harp.svg" alt=""></span>
+                        <span>Line, Spiral, Plane</span>
+                    </a>
+                    <a class="home-tool" href="https://graingrid.soniphorm.com" target="_blank" rel="noopener">
+                        <img class="fit" src="images/software-graingrid.jpg" alt="" loading="lazy">
+                        <span>Grain Grid</span>
+                    </a>
+                </div>
+                <p><a href="software.html">About the tools</a></p>
             </div>
         </section>
 
@@ -175,6 +161,5 @@
         </div>
     </footer>
 
-    <script src="js/carousel.js"></script>
 </body>
 </html>
