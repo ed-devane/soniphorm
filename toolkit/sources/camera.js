@@ -31,12 +31,49 @@ export function createCamera(video, canvas) {
   small.height = H;
   const pen = small.getContext('2d', { willReadFrequently: true });
 
+  let running = false;
+
+  // The chosen camera, or the back one if none is chosen or it has gone.
+  async function openStream() {
+    const ask = (video) => navigator.mediaDevices.getUserMedia({ video, audio: false });
+    if (camera.deviceId) {
+      try { return await ask({ deviceId: { exact: camera.deviceId } }); }
+      catch (error) { if (error.name === 'NotAllowedError') throw error; }
+    }
+    return ask({ facingMode: 'environment' });
+  }
+  async function show() {
+    const next = await openStream();
+    if (!running) { next.getTracks().forEach((t) => t.stop()); return; } // stopped while opening
+    stream = next;
+    video.srcObject = next;
+    await video.play();
+    last = null;
+    camera.deviceId = next.getVideoTracks()[0].getSettings().deviceId ?? '';
+    camera.onOpen();
+  }
+
   const camera = {
     id: 'camera',
     name: 'Camera grid',
     cols: 2,
     rows: 2,
     sensitivity: 0.7, // 0 to 1
+    deviceId: '', // which camera; empty means the back one
+    onOpen: () => {}, // told each time a camera opens
+    // The cameras on this device. Their names are only given once one is allowed.
+    async list() {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      return devices.filter((d) => d.kind === 'videoinput' && d.deviceId);
+    },
+    async choose(id) {
+      camera.deviceId = id;
+      if (!running) return;
+      // Phones often can't have two cameras open, so close the old one first.
+      stream?.getTracks().forEach((t) => t.stop());
+      release();
+      await show();
+    },
     mirrored: false, // left and right swapped, on screen and in the zones
     setMirror(on) {
       camera.mirrored = on;
@@ -56,10 +93,8 @@ export function createCamera(video, canvas) {
     },
     async start(send) {
       emit = send;
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-      video.srcObject = stream;
-      await video.play();
-      last = null;
+      running = true;
+      await show();
       let then = 0;
       const tick = (now) => {
         frame = requestAnimationFrame(tick);
@@ -71,6 +106,7 @@ export function createCamera(video, canvas) {
       frame = requestAnimationFrame(tick);
     },
     stop() {
+      running = false;
       cancelAnimationFrame(frame);
       stream?.getTracks().forEach((t) => t.stop());
       video.srcObject = null;

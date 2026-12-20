@@ -1,17 +1,17 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=3';
-import { createTilt } from './sources/tilt.js?v=3';
-import { createMic } from './sources/mic.js?v=3';
-import { noteName } from './sources/pitch.js?v=3';
-import { createCamera } from './sources/camera.js?v=3';
-import { createGps } from './sources/gps.js?v=3';
-import { createRecorder, createPlayer } from './sources/loop.js?v=3';
-import { createVoice } from './outputs/voice.js?v=3';
-import { createKeys } from './sources/keys.js?v=3';
-import { createTuner, tuning } from './sources/tuner.js?v=3';
-import { createSynth } from './outputs/synth.js?v=3';
-import { createRelay } from './outputs/relay.js?v=3';
+import { createRouter, newRoute } from './router.js?v=4';
+import { createTilt } from './sources/tilt.js?v=4';
+import { createMic } from './sources/mic.js?v=4';
+import { noteName } from './sources/pitch.js?v=4';
+import { createCamera } from './sources/camera.js?v=4';
+import { createGps } from './sources/gps.js?v=4';
+import { createRecorder, createPlayer } from './sources/loop.js?v=4';
+import { createVoice } from './outputs/voice.js?v=4';
+import { createKeys } from './sources/keys.js?v=4';
+import { createTuner, tuning } from './sources/tuner.js?v=4';
+import { createSynth } from './outputs/synth.js?v=4';
+import { createRelay } from './outputs/relay.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -74,7 +74,7 @@ function save() {
     localStorage.setItem(STORE, JSON.stringify(
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
         gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
-        a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, sound: soundOn, wave: $('wave').value,
+        a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, sound: soundOn, wave: $('wave').value,
         take }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
@@ -203,6 +203,25 @@ function setMirror(on) {
 }
 setMirror(saved.mirror ?? false);
 $('cam-mirror').addEventListener('change', (e) => { setMirror(e.target.checked); save(); });
+camera.deviceId = saved.device ?? '';
+camera.onOpen = async () => {
+  const list = $('cam-device');
+  list.textContent = '';
+  for (const [i, device] of (await camera.list()).entries()) {
+    list.append(new Option(device.label || 'Camera ' + (i + 1), device.deviceId));
+  }
+  list.value = camera.deviceId;
+  list.disabled = false;
+  save();
+};
+$('cam-device').addEventListener('change', async (e) => {
+  try {
+    await camera.choose(e.target.value);
+    $('camera-status').textContent = '';
+  } catch (error) {
+    $('camera-status').textContent = 'Could not open that camera: ' + error.message;
+  }
+});
 const showGrid = () => { $('cam-cols').value = camera.cols; $('cam-rows').value = camera.rows; };
 showGrid();
 for (const id of ['cam-cols', 'cam-rows']) {
