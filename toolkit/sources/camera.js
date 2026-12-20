@@ -1,8 +1,8 @@
 // Camera: a grid over the picture. A zone fires when something moves inside it,
 // when the picked colour is in it, or when a fingertip is in it.
 
-import { colourMatcher, zoneColour } from './colour.js?v=6';
-import { loadFingertips } from './hands.js?v=6';
+import { colourMatcher, zoneColour } from './colour.js?v=7';
+import { loadFingertips } from './hands.js?v=7';
 
 // Share of movement (0 to 1) in each zone between two greyscale frames.
 export function zoneMovement(before, after, width, height, cols, rows) {

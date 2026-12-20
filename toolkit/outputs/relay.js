@@ -1,6 +1,6 @@
 // Sends values to other devices through a free public MQTT broker.
 
-import { NOTES } from './synth.js?v=6';
+import { NOTES } from './synth.js?v=7';
 
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const topicFor = (channel) => 'soniphorm/toolkit/' + channel;
@@ -78,6 +78,7 @@ export function createRelay() {
       const every = name.startsWith('trigger') || name.startsWith('note');
       waiting.set(name, [...(every ? waiting.get(name) ?? [] : []), message]);
     },
+    rest(from) { if (client?.connected) follow(from, 0); }, // let go of one input's note
     release() { if (client?.connected) for (const from of [...following.keys()]) follow(from, 0); },
     async connect(channel, onState) {
       await loadMqtt();

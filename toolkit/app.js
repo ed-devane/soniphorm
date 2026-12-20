@@ -1,17 +1,17 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=6';
-import { createTilt } from './sources/tilt.js?v=6';
-import { createMic } from './sources/mic.js?v=6';
-import { noteName } from './sources/pitch.js?v=6';
-import { createCamera } from './sources/camera.js?v=6';
-import { createGps } from './sources/gps.js?v=6';
-import { createRecorder, createPlayer } from './sources/loop.js?v=6';
-import { createVoice } from './outputs/voice.js?v=6';
-import { createKeys } from './sources/keys.js?v=6';
-import { createTuner, tuning } from './sources/tuner.js?v=6';
-import { createSynth, NOTES } from './outputs/synth.js?v=6';
-import { createRelay } from './outputs/relay.js?v=6';
+import { createRouter, newRoute } from './router.js?v=7';
+import { createTilt } from './sources/tilt.js?v=7';
+import { createMic } from './sources/mic.js?v=7';
+import { noteName } from './sources/pitch.js?v=7';
+import { createCamera } from './sources/camera.js?v=7';
+import { createGps } from './sources/gps.js?v=7';
+import { createRecorder, createPlayer } from './sources/loop.js?v=7';
+import { createVoice } from './outputs/voice.js?v=7';
+import { createKeys } from './sources/keys.js?v=7';
+import { createTuner, tuning } from './sources/tuner.js?v=7';
+import { createSynth, NOTES } from './outputs/synth.js?v=7';
+import { createRelay } from './outputs/relay.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -45,7 +45,8 @@ const keyboard = {
     { id: 'keys.note', label: 'Note' },
   ],
 };
-const sources = [createTilt(), mic, camera, keyboard, gps];
+const tilt = createTilt();
+const sources = [tilt, mic, camera, keyboard, gps];
 const synth = createSynth(getContext, getOutput);
 const relay = createRelay();
 const voice = createVoice(getContext, getOutput);
@@ -97,6 +98,12 @@ function save() {
         take, filled: true }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
+
+// A phone at rest goes quiet: the tone it was playing stops, and its MIDI notes end.
+tilt.onStill = () => {
+  if (router.routes.some((r) => r.from.startsWith('tilt.') && r.to === 'synth.pitch')) synth.hush();
+  for (const { id } of tilt.signals) relay.rest(id);
+};
 
 // ---- inputs -----------------------------------------------------------------
 const meters = new Map();
