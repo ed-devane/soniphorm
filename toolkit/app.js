@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=16';
-import { createTilt } from './sources/tilt.js?v=16';
-import { createMic } from './sources/mic.js?v=16';
-import { noteName } from './sources/pitch.js?v=16';
-import { createCamera } from './sources/camera.js?v=16';
-import { createGps } from './sources/gps.js?v=16';
-import { createRecorder, createPlayer } from './sources/loop.js?v=16';
-import { createVoice } from './outputs/voice.js?v=16';
-import { createKeys } from './sources/keys.js?v=16';
-import { createTuner, tuning } from './sources/tuner.js?v=16';
-import { createFaders } from './sources/faders.js?v=16';
-import { createDrive, drawDrive } from './controls/drive.js?v=16';
-import { createSynth, NOTES } from './outputs/synth.js?v=16';
-import { createRelay } from './outputs/relay.js?v=16';
+import { createRouter, newRoute } from './router.js?v=17';
+import { createTilt } from './sources/tilt.js?v=17';
+import { createMic } from './sources/mic.js?v=17';
+import { noteName } from './sources/pitch.js?v=17';
+import { createCamera } from './sources/camera.js?v=17';
+import { createGps } from './sources/gps.js?v=17';
+import { createRecorder, createPlayer } from './sources/loop.js?v=17';
+import { createVoice } from './outputs/voice.js?v=17';
+import { createKeys } from './sources/keys.js?v=17';
+import { createTuner, tuning } from './sources/tuner.js?v=17';
+import { createFaders } from './sources/faders.js?v=17';
+import { createDrive, drawDrive } from './controls/drive.js?v=17';
+import { createSynth, NOTES } from './outputs/synth.js?v=17';
+import { createRelay } from './outputs/relay.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -48,7 +48,7 @@ const keyboard = {
   ],
 };
 const tilt = createTilt();
-const faders = createFaders($('faders'), (id, value) => emit(id, value));
+const faders = createFaders($('faders'), (id, value) => { introduce('faders'); emit(id, value); });
 const sources = [tilt, mic, camera, keyboard, faders, gps];
 const synth = createSynth(getContext, getOutput);
 const relay = createRelay();
@@ -59,16 +59,28 @@ const targetById = new Map(outputs.flatMap((o) => o.targets.map((t) => [t.id, { 
 const router = createRouter((id) => targetById.get(id)?.kind, (id, v, from, note, route) => targetById.get(id).output.set(id, v, from, note, route));
 
 const route = (from, to, extra = {}) => ({ ...newRoute(from, to), ...extra });
-const defaults = () => [
-  route('tilt.roll', 'synth.pitch', { smooth: 0.5 }),
-  route('tilt.pitch', 'synth.bright', { smooth: 0.5 }),
-  ...[1, 2, 3, 4].map((n) => route('camera.zone' + n, 'synth.note' + n)),
-];
+// What each input is patched to the first time it is used.
+const starter = {
+  tilt: () => [route('tilt.roll', 'synth.pitch', { smooth: 0.5 }), route('tilt.pitch', 'synth.bright', { smooth: 0.5 })],
+  mic: () => [route('mic.note', 'relay.follow')],
+  camera: () => camera.zones.map(({ id }, i) => route(id, 'synth.note' + (i + 1))),
+  keys: () => [route('keys.note', 'relay.follow')],
+  faders: () => faders.signals.map(({ id }) => route(id, 'relay.cc', { cc: 19 + Number(id.slice('fader.'.length)) })),
+  gps: () => [route('gps.east', 'relay.cc', { cc: 24 }), route('gps.north', 'relay.cc', { cc: 25 })],
+};
+// Inputs already patched once. Routes you remove are not put back.
+const introduced = new Set();
+function introduce(id) {
+  if (introduced.has(id)) return;
+  introduced.add(id);
+  changePatch([...router.routes, ...(starter[id]?.() ?? [])]);
+}
 
 // Gives every zone in the grid that has no route a note of its own, on whichever
 // outputs the other zones already play: the phone, MIDI, or both.
 function fillZones(routes) {
   const notes = routes.filter((r) => r.from.startsWith('camera.zone'));
+  if (!notes.length) return routes; // the camera isn't patched, so there is nothing to continue
   const midi = notes.some((r) => r.to === 'relay.note');
   const sound = !midi || notes.some((r) => r.to.startsWith('synth.note'));
   const added = [];
@@ -80,10 +92,10 @@ function fillZones(routes) {
   }
   return [...routes, ...added];
 }
-// Every fader without a route gets a MIDI controller, starting at 20.
-function fillFaders(routes) {
+// A fader added later gets a MIDI controller, continuing from 20.
+function fillFaders(routes, only) {
   const added = faders.signals
-    .filter(({ id }) => !routes.some((r) => r.from === id))
+    .filter(({ id }) => id === only && !routes.some((r) => r.from === id))
     .map(({ id }) => route(id, 'relay.cc', { cc: 19 + Number(id.slice('fader.'.length)) }));
   return [...routes, ...added];
 }
@@ -102,11 +114,23 @@ const upToDate = (routes) => routes.map((r) => {
   const cc = /^relay\.cc(\d+)$/.exec(r.to);
   return cc ? { ...r, to: 'relay.cc', cc: Number(cc[1]) } : r;
 });
-router.setRoutes(upToDate(saved.routes ?? defaults()));
+router.setRoutes(upToDate(saved.routes ?? []));
 camera.setGrid(saved.cols ?? 2, saved.rows ?? 2);
-if (!saved.filled) router.setRoutes(fillZones(router.routes)); // grids set up before zones filled themselves
 faders.setCount(saved.faders ?? 4);
-if (!saved.fadersFilled) router.setRoutes(fillFaders(router.routes));
+// The patch used to start with a route for every input. Take out the ones nobody changed.
+if (!saved.lazy) {
+  const unchanged = (r) => {
+    const n = Number(/(\d+)$/.exec(r.from)?.[1]);
+    return (r.from === 'tilt.roll' && r.to === 'synth.pitch' && r.smooth === 0.5)
+      || (r.from === 'tilt.pitch' && r.to === 'synth.bright' && r.smooth === 0.5)
+      || (r.from.startsWith('camera.zone') && (r.to === 'synth.note' + n || (r.to === 'relay.note' && r.note === NOTES[n - 1])))
+      || (r.from.startsWith('fader.') && r.to === 'relay.cc' && r.cc === 19 + n);
+  };
+  router.setRoutes(router.routes.filter((r) => !unchanged(r)));
+  for (const r of router.routes) introduced.add(r.from.split('.')[0].replace(/^fader$/, 'faders'));
+} else {
+  for (const id of saved.introduced ?? []) introduced.add(id);
+}
 $('channel').value = saved.channel || Math.random().toString(36).slice(2, 8);
 
 function save() {
@@ -115,7 +139,7 @@ function save() {
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
         gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
         a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance, sound: soundOn, wave: $('wave').value,
-        take, filled: true, faders: faders.count, fadersFilled: true, drive: drive.state() }));
+        take, lazy: true, introduced: [...introduced], faders: faders.count, drive: drive.state() }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
 
@@ -180,6 +204,7 @@ for (const source of sources) {
       getContext(); // must be made during a tap on iPhone
       await source.start(emit, { status: (text) => { note.textContent = text; } });
       running = true;
+      introduce(source.id);
       open(source.id, true);
       button.textContent = 'Stop';
       keepAwake();
@@ -407,6 +432,7 @@ keyVoice.a4 = saved.a4 ?? 440;
 let keyHeld = null;
 let keyPosition = 0;
 const keys = createKeys($('piano'), (note) => {
+  introduce('keys');
   keyHeld = note;
   keyVoice.play(note);
   if (note !== null) keyPosition = (note - keys.base) / 12;
@@ -504,6 +530,8 @@ function changePatch(routes) {
 }
 
 function drawPatch() {
+  // Nothing to patch until an input has been started.
+  $('patch').hidden = !introduced.size && !router.routes.length;
   const list = $('routes');
   list.textContent = '';
   router.routes.forEach((r, index) => {
@@ -586,7 +614,8 @@ $('reset').addEventListener('click', () => {
   showGrid();
   showMeters(camera);
   faders.setCount(4);
-  changePatch(fillFaders(defaults()));
+  introduced.clear();
+  changePatch([]);
 });
 
 // ---- saved patches ----------------------------------------------------------
@@ -632,6 +661,7 @@ function load(patch) {
   gps.resize(p.size);
   $('gps-size').value = p.size;
   showSize();
+  Object.keys(starter).forEach((id) => introduced.add(id)); // a saved patch says what is routed
   changePatch(upToDate(p.routes));
 }
 $('patches').addEventListener('change', () => {
@@ -723,7 +753,8 @@ $('bt-connect').addEventListener('click', async () => {
 // ---- faders and the Drive remote --------------------------------------------
 $('fader-add').addEventListener('click', () => {
   faders.setCount(faders.count + 1);
-  changePatch(fillFaders(router.routes));
+  if (introduced.has('faders')) changePatch(fillFaders(router.routes, 'fader.' + faders.count));
+  else introduce('faders');
 });
 $('fader-remove').addEventListener('click', () => {
   faders.setCount(faders.count - 1);
