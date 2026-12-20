@@ -1,17 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=9';
-import { createTilt } from './sources/tilt.js?v=9';
-import { createMic } from './sources/mic.js?v=9';
-import { noteName } from './sources/pitch.js?v=9';
-import { createCamera } from './sources/camera.js?v=9';
-import { createGps } from './sources/gps.js?v=9';
-import { createRecorder, createPlayer } from './sources/loop.js?v=9';
-import { createVoice } from './outputs/voice.js?v=9';
-import { createKeys } from './sources/keys.js?v=9';
-import { createTuner, tuning } from './sources/tuner.js?v=9';
-import { createSynth, NOTES } from './outputs/synth.js?v=9';
-import { createRelay } from './outputs/relay.js?v=9';
+import { createRouter, newRoute } from './router.js?v=11';
+import { createTilt } from './sources/tilt.js?v=11';
+import { createMic } from './sources/mic.js?v=11';
+import { noteName } from './sources/pitch.js?v=11';
+import { createCamera } from './sources/camera.js?v=11';
+import { createGps } from './sources/gps.js?v=11';
+import { createRecorder, createPlayer } from './sources/loop.js?v=11';
+import { createVoice } from './outputs/voice.js?v=11';
+import { createKeys } from './sources/keys.js?v=11';
+import { createTuner, tuning } from './sources/tuner.js?v=11';
+import { createFaders } from './sources/faders.js?v=11';
+import { createDrive, drawDrive } from './controls/drive.js?v=11';
+import { createSynth, NOTES } from './outputs/synth.js?v=11';
+import { createRelay } from './outputs/relay.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -46,7 +48,8 @@ const keyboard = {
   ],
 };
 const tilt = createTilt();
-const sources = [tilt, mic, camera, keyboard, gps];
+const faders = createFaders($('faders'), (id, value) => emit(id, value));
+const sources = [tilt, mic, camera, keyboard, faders, gps];
 const synth = createSynth(getContext, getOutput);
 const relay = createRelay();
 const voice = createVoice(getContext, getOutput);
@@ -77,8 +80,16 @@ function fillZones(routes) {
   }
   return [...routes, ...added];
 }
-// A zone outside the grid keeps its route for when the grid grows again, but isn't listed.
-const offGrid = (r) => r.from.startsWith('camera.zone') && !camera.signals.some((s) => s.id === r.from);
+// Every fader without a route gets a MIDI controller, starting at 20.
+function fillFaders(routes) {
+  const added = faders.signals
+    .filter(({ id }) => !routes.some((r) => r.from === id))
+    .map(({ id }) => route(id, 'relay.cc', { cc: 19 + Number(id.slice('fader.'.length)) }));
+  return [...routes, ...added];
+}
+// A zone or fader outside the grid or row keeps its route for when it comes back, but isn't listed.
+const offGrid = (r) => (r.from.startsWith('camera.zone') && !camera.signals.some((s) => s.id === r.from))
+  || (r.from.startsWith('fader.') && !faders.signals.some((s) => s.id === r.from));
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* start fresh */ }
@@ -86,12 +97,16 @@ try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* start 
 const upToDate = (routes) => routes.map((r) => {
   if (r.from === 'mic.pitch') r = { ...r, from: 'mic.note' };
   // Each MIDI note used to be a target of its own.
-  const old = /^relay\.note(\d+)$/.exec(r.to);
-  return old ? { ...r, to: 'relay.note', note: Number(old[1]) } : r;
+  const note = /^relay\.note(\d+)$/.exec(r.to);
+  if (note) return { ...r, to: 'relay.note', note: Number(note[1]) };
+  const cc = /^relay\.cc(\d+)$/.exec(r.to);
+  return cc ? { ...r, to: 'relay.cc', cc: Number(cc[1]) } : r;
 });
 router.setRoutes(upToDate(saved.routes ?? defaults()));
 camera.setGrid(saved.cols ?? 2, saved.rows ?? 2);
 if (!saved.filled) router.setRoutes(fillZones(router.routes)); // grids set up before zones filled themselves
+faders.setCount(saved.faders ?? 4);
+if (!saved.fadersFilled) router.setRoutes(fillFaders(router.routes));
 $('channel').value = saved.channel || Math.random().toString(36).slice(2, 8);
 
 function save() {
@@ -100,7 +115,7 @@ function save() {
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
         gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
         a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance, sound: soundOn, wave: $('wave').value,
-        take, filled: true }));
+        take, filled: true, faders: faders.count, fadersFilled: true, drive: drive.state() }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
 
@@ -468,22 +483,32 @@ function drawPatch() {
     } else {
       more.append(slider(r, 'min', 'Low'), slider(r, 'max', 'High'), slider(r, 'smooth', 'Smoothing'));
     }
-    // A MIDI note says which note it plays right on the row.
+    // MIDI targets say which note or controller, and which channel, right on the row.
     let notePick = null;
-    if (r.to === 'relay.note') {
-      const pick = document.createElement('label');
+    if (['relay.note', 'relay.cc', 'relay.follow'].includes(r.to)) {
+      const pick = document.createElement('div');
       pick.className = 'note-pick';
-      pick.innerHTML = 'Note <input type="number" min="0" max="127" step="1"> <span></span>';
-      const box = pick.querySelector('input');
-      const name = pick.querySelector('span');
-      box.value = r.note ?? 60;
-      name.textContent = noteName(Number(box.value));
-      box.addEventListener('input', () => { name.textContent = noteName(Math.min(127, Math.max(0, Number(box.value) || 0))); });
-      // On change, not on each key press, so a held note is ended once.
-      box.addEventListener('change', () => {
-        r.note = Math.min(127, Math.max(0, Math.round(Number(box.value)) || 0));
-        changePatch(router.routes);
-      });
+      const field = (label, key, min, max, text) => {
+        const wrap = document.createElement('label');
+        wrap.append(label + ' ');
+        const box = document.createElement('input');
+        Object.assign(box, { type: 'number', min, max, step: 1 });
+        box.value = r[key] ?? (key === 'channel' ? 1 : key === 'cc' ? 20 : 60);
+        const hint = document.createElement('span');
+        const show = () => { hint.textContent = text ? text(Math.min(max, Math.max(min, Number(box.value) || min))) : ''; };
+        show();
+        box.addEventListener('input', show);
+        // On change, not on each key press, so a held note is ended once.
+        box.addEventListener('change', () => {
+          r[key] = Math.min(max, Math.max(min, Math.round(Number(box.value)) || min));
+          changePatch(router.routes);
+        });
+        wrap.append(box, ' ', hint);
+        return wrap;
+      };
+      if (r.to === 'relay.note') pick.append(field('Note', 'note', 0, 127, noteName));
+      if (r.to === 'relay.cc') pick.append(field('Controller', 'cc', 0, 127));
+      pick.append(field('Channel', 'channel', 1, 16));
       notePick = pick;
     }
     const invert = document.createElement('label');
@@ -508,7 +533,8 @@ $('reset').addEventListener('click', () => {
   camera.setGrid(2, 2);
   showGrid();
   showMeters(camera);
-  changePatch(defaults());
+  faders.setCount(4);
+  changePatch(fillFaders(defaults()));
 });
 
 // ---- saved patches ----------------------------------------------------------
@@ -529,12 +555,13 @@ function keepPatches() {
 }
 // A patch is the routes and how the inputs are set up.
 const snapshot = () => JSON.parse(JSON.stringify({
-  routes: router.routes, cols: camera.cols, rows: camera.rows, sense: camera.sensitivity, mirror: camera.mirrored,
+  routes: router.routes, faders: faders.count, cols: camera.cols, rows: camera.rows, sense: camera.sensitivity, mirror: camera.mirrored,
   mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance,
   gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
 }));
 function load(patch) {
   const p = JSON.parse(JSON.stringify(patch));
+  faders.setCount(p.faders ?? faders.count);
   camera.setGrid(p.cols, p.rows);
   showGrid();
   showMeters(camera);
@@ -640,6 +667,24 @@ $('bt-connect').addEventListener('click', async () => {
   }
   $('bt-connect').disabled = false;
 });
+
+// ---- faders and the Drive remote --------------------------------------------
+$('fader-add').addEventListener('click', () => {
+  faders.setCount(faders.count + 1);
+  changePatch(fillFaders(router.routes));
+});
+$('fader-remove').addEventListener('click', () => {
+  faders.setCount(faders.count - 1);
+  changePatch(router.routes);
+});
+
+const drive = createDrive((status, a, b) => {
+  const sent = relay.direct([status, a, b]);
+  $('drive-status').textContent = sent ? '' : 'Connect Bluetooth MIDI or Send below first.';
+});
+drive.restore(saved.drive);
+drawDrive(drive, { settings: $('drive-settings'), panel: $('drive-panel'), unit: $('drive-unit'), onSave: save });
+$('drive-stop').addEventListener('click', () => drive.stopAll());
 
 showReceiveLink();
 drawPatch();

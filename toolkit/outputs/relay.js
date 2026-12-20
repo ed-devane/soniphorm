@@ -6,8 +6,8 @@ const NAMES = ['A', 'B', 'C', 'D'];
 // The standard Bluetooth MIDI service, which any Bluetooth MIDI device offers.
 export const BLE_SERVICE = '03b80e5a-ede8-4b33-a751-6ce34ec4c700';
 const BLE_CHARACTERISTIC = '7772e5db-3868-4112-a1a9-f2669d106bf3';
-// MIDI is sent on channel 1: controllers 20 to 23, and notes.
-const CCS = [20, 21, 22, 23];
+// A note still sounding is kept as its channel and note together.
+const keyOf = (channel, note) => (channel << 7) | note;
 
 export function loadMqtt() {
   if (window.mqtt) return Promise.resolve();
@@ -25,7 +25,7 @@ export function createRelay() {
   let topic = '';
   const waiting = new Map(); // readings not yet sent, at most 20 sends a second
   let timer = null;
-  const held = new Set(); // MIDI notes still on
+  const held = new Set(); // MIDI notes still on, as channel and note
   const following = new Map(); // "follow" target: the note each input is holding
 
   let ble = null; // the Bluetooth MIDI device, once connected: { device, char }
@@ -53,7 +53,7 @@ export function createRelay() {
 
   // Ends every note that is still on, wherever it is going.
   function endNotes() {
-    for (const note of held) publish({ midi: [0x80, note, 0] });
+    for (const key of held) publish({ midi: [0x80 | (key >> 7), key & 127, 0] });
     held.clear();
     following.clear();
     waiting.clear();
@@ -67,16 +67,17 @@ export function createRelay() {
   }
 
   // Each input keeps its own note, so a silent one doesn't cut off another.
-  function follow(from, note) {
+  function follow(from, note, channel = 0) {
+    const key = note ? keyOf(channel, note) : 0;
     const before = following.get(from) ?? 0;
-    if (note === before) return;
+    if (key === before) return;
     following.delete(from);
-    const sounding = (n) => [...following.values()].includes(n);
+    const sounding = (k) => [...following.values()].includes(k);
     const messages = waiting.get('note-follow') ?? [];
-    if (before && !sounding(before)) { messages.push({ midi: [0x80, before, 0] }); held.delete(before); }
-    if (note) {
-      if (!sounding(note)) { messages.push({ midi: [0x90, note, 100] }); held.add(note); }
-      following.set(from, note);
+    if (before && !sounding(before)) { messages.push({ midi: [0x80 | (before >> 7), before & 127, 0] }); held.delete(before); }
+    if (key) {
+      if (!sounding(key)) { messages.push({ midi: [0x90 | channel, note, 100] }); held.add(key); }
+      following.set(from, key);
     }
     if (messages.length) waiting.set('note-follow', messages);
   }
@@ -88,27 +89,41 @@ export function createRelay() {
       { id: 'relay.follow', label: 'MIDI: follow the note', kind: 'value' },
       ...NAMES.map((n) => ({ id: 'relay.value' + n, label: 'Send value ' + n, kind: 'value' })),
       ...NAMES.map((n) => ({ id: 'relay.trigger' + n, label: 'Send trigger ' + n, kind: 'trigger' })),
-      ...CCS.map((n) => ({ id: 'relay.cc' + n, label: 'MIDI controller ' + n, kind: 'value' })),
-      { id: 'relay.note', label: 'MIDI note', kind: 'trigger' }, // which note is set on each route
+      { id: 'relay.cc', label: 'MIDI controller', kind: 'value' }, // which controller and channel are set on each route
+      { id: 'relay.note', label: 'MIDI note', kind: 'trigger' }, // which note and channel are set on each route
     ],
     set(target, value, from, exact, route) {
       if (!live()) return;
       let name = target.slice('relay.'.length);
-      if (name === 'note') name += route?.note ?? 60;
+      const channel = Math.min(16, Math.max(1, Number(route?.channel) || 1)) - 1;
       if (name === 'follow') {
         const note = exact ?? Math.round(value * 127);
-        return follow(from, note);
+        return follow(from, note, channel);
       }
+      if (name === 'note') name += route?.note ?? 60;
+      if (name === 'cc') name += route?.cc ?? 20;
       let message = { name, value: Math.round(value * 1000) / 1000 };
-      if (name.startsWith('cc')) message = { midi: [0xb0, Number(name.slice(2)), Math.round(value * 127)] };
+      if (name.startsWith('cc')) message = { midi: [0xb0 | channel, Number(name.slice(2)), Math.round(value * 127)] };
       if (name.startsWith('note')) {
         const note = Number(name.slice(4));
-        message = { midi: value ? [0x90, note, 100] : [0x80, note, 0] };
-        if (value) held.add(note); else held.delete(note);
+        message = { midi: value ? [0x90 | channel, note, 100] : [0x80 | channel, note, 0] };
+        if (value) held.add(keyOf(channel, note)); else held.delete(keyOf(channel, note));
       }
       // Values only need the latest reading; triggers and notes keep every on and off.
       const every = name.startsWith('trigger') || name.startsWith('note');
-      waiting.set(name, [...(every ? waiting.get(name) ?? [] : []), message]);
+      const slot = name.startsWith('cc') || name.startsWith('note') ? name + '@' + channel : name;
+      waiting.set(slot, [...(every ? waiting.get(slot) ?? [] : []), message]);
+    },
+    // MIDI for a control that sends straight out, such as the Drive remote. False if nothing is connected.
+    direct(bytes) {
+      if (!live()) return false;
+      const [status, note, velocity] = bytes;
+      const on = (status & 0xf0) === 0x90 && velocity > 0;
+      const off = (status & 0xf0) === 0x80 || ((status & 0xf0) === 0x90 && !velocity);
+      if (on) held.add(keyOf(status & 15, note));
+      else if (off) held.delete(keyOf(status & 15, note));
+      publish({ midi: bytes });
+      return true;
     },
     rest(from) { if (live()) follow(from, 0); }, // let go of one input's note
     release() { if (live()) endNotes(); }, // lets go of every note

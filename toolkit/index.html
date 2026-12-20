@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
     <header class="bar">
@@ -73,6 +73,23 @@
                 </div>
             </section>
             <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="faders-body">Faders</button></h2></div>
+                <div class="body closed" id="faders-body">
+                <div class="faders" id="faders"></div>
+                <p class="row"><button class="btn-secondary" id="fader-add">Add fader</button> <button class="btn-secondary" id="fader-remove">Remove fader</button></p>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="drive-body">Drive remote</button></h2></div>
+                <div class="body closed" id="drive-body">
+                <p class="row"><label>Address <select id="drive-unit"></select></label> <button class="btn-secondary" id="drive-stop">Stop all</button></p>
+                <details class="drive-layout"><summary>Layout</summary><div id="drive-settings"></div></details>
+                <div class="drive-panel" id="drive-panel"></div>
+                <p class="hint">Plays the Drive's notes through Bluetooth MIDI or Send, whichever is connected below. Speed is set on the Drive for now.</p>
+                </div>
+                <p class="status" id="drive-status" role="status"></p>
+            </section>
+            <section class="card">
                 <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="gps-body">GPS position</button></h2><button class="btn-secondary" id="gps-start">Start</button></div>
                 <div class="body closed" id="gps-body">
                 <p class="row"><button class="btn-secondary" id="gps-centre">Centre here</button></p>
@@ -122,6 +139,6 @@
             </section>
         </div>
     </main>
-    <script type="module" src="app.js?v=9"></script>
+    <script type="module" src="app.js?v=11"></script>
 </body>
 </html>

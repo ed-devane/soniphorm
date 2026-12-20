@@ -79,8 +79,24 @@
 .swatch { width: 2.2rem; height: 2.2rem; border: 1px solid #111111; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
 .route { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; border-bottom: 1px solid var(--border); padding: 0.6rem 0; font-size: 0.85rem; }
-.route .note-pick { grid-column: 1 / -1; font-size: 0.8rem; }
+.route .note-pick { grid-column: 1 / -1; font-size: 0.8rem; display: flex; gap: 1rem; flex-wrap: wrap; }
 .route .note-pick input { width: 4.5rem; }
+/* Faders and the Drive remote */
+.faders, .drive-panel { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-bottom: 0.8rem; }
+.fader-wrap, .ctl { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; font-size: 0.75rem; }
+.ctl { width: 4.5rem; }
+.fader, .bi, .pad { position: relative; border: 1px solid #111111; background: #ffffff; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.fader { width: 3rem; height: 11rem; }
+.bi { width: 3.5rem; height: 11rem; }
+.pad { width: 3.5rem; height: 3.5rem; }
+.fader i { position: absolute; left: 0; right: 0; bottom: 0; background: #111111; }
+.bi i { position: absolute; left: 0; right: 0; background: #111111; }
+.bi::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid #111111; z-index: 1; }
+.pad.on { background: #111111; }
+.ctl button { padding: 0.25rem 0.5rem; font-size: 0.7rem; }
+.drive-layout { margin: 0.5rem 0; }
+.drive-layout summary { cursor: pointer; color: var(--text-muted); font-size: 0.8rem; }
+.drive-layout .row { margin: 0.4rem 0; }
 .route details { grid-column: 1 / -1; }
 .route summary { cursor: pointer; color: var(--text-muted); font-size: 0.75rem; }
 .route details label { display: block; margin-top: 0.4rem; max-width: 360px; }

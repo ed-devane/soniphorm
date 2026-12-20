@@ -4,7 +4,7 @@
 export const clamp = (v) => Math.min(1, Math.max(0, v));
 
 export function newRoute(from = '', to = '') {
-  return { from, to, min: 0, max: 1, invert: false, smooth: 0, threshold: 0.5, note: 60 };
+  return { from, to, min: 0, max: 1, invert: false, smooth: 0, threshold: 0.5, note: 60, cc: 20, channel: 1 };
 }
 
 // getKind(targetId) is 'value' or 'trigger'. send(targetId, number, from, note, route) delivers.
@@ -31,7 +31,7 @@ export function createRouter(getKind, send) {
           const last = memory.get(route);
           const eased = last === undefined ? input : last + (input - last) * (1 - route.smooth);
           memory.set(route, eased);
-          send(route.to, route.min + (route.max - route.min) * eased, route.from, note);
+          send(route.to, route.min + (route.max - route.min) * eased, route.from, note, route);
         }
       }
     },
