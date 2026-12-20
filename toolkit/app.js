@@ -1,17 +1,17 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=7';
-import { createTilt } from './sources/tilt.js?v=7';
-import { createMic } from './sources/mic.js?v=7';
-import { noteName } from './sources/pitch.js?v=7';
-import { createCamera } from './sources/camera.js?v=7';
-import { createGps } from './sources/gps.js?v=7';
-import { createRecorder, createPlayer } from './sources/loop.js?v=7';
-import { createVoice } from './outputs/voice.js?v=7';
-import { createKeys } from './sources/keys.js?v=7';
-import { createTuner, tuning } from './sources/tuner.js?v=7';
-import { createSynth, NOTES } from './outputs/synth.js?v=7';
-import { createRelay } from './outputs/relay.js?v=7';
+import { createRouter, newRoute } from './router.js?v=8';
+import { createTilt } from './sources/tilt.js?v=8';
+import { createMic } from './sources/mic.js?v=8';
+import { noteName } from './sources/pitch.js?v=8';
+import { createCamera } from './sources/camera.js?v=8';
+import { createGps } from './sources/gps.js?v=8';
+import { createRecorder, createPlayer } from './sources/loop.js?v=8';
+import { createVoice } from './outputs/voice.js?v=8';
+import { createKeys } from './sources/keys.js?v=8';
+import { createTuner, tuning } from './sources/tuner.js?v=8';
+import { createSynth, NOTES } from './outputs/synth.js?v=8';
+import { createRelay } from './outputs/relay.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -594,6 +594,26 @@ $('connect').addEventListener('click', async () => {
   } catch (error) {
     state(error.message);
   }
+});
+
+// Bluetooth MIDI goes straight to a device, without the internet.
+const showBluetooth = (text = '') => {
+  $('bt-connect').textContent = relay.bluetooth ? 'Disconnect' : 'Connect';
+  $('bt-status').textContent = text || (relay.bluetooth ? 'Connected to ' + relay.bluetooth + '.' : '');
+};
+relay.onBluetoothLost = () => showBluetooth('Bluetooth disconnected.');
+$('bt-connect').addEventListener('click', async () => {
+  if (relay.bluetooth) { relay.disconnectBluetooth(); return showBluetooth(); }
+  $('bt-connect').disabled = true;
+  showBluetooth('Choose a device...');
+  try {
+    await relay.connectBluetooth();
+    showBluetooth();
+  } catch (error) {
+    // Closing the chooser without picking anything is not a fault.
+    showBluetooth(error.name === 'NotFoundError' ? '' : 'Could not connect: ' + error.message);
+  }
+  $('bt-connect').disabled = false;
 });
 
 showReceiveLink();

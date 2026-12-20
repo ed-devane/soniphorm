@@ -1,10 +1,13 @@
 // Sends values to other devices through a free public MQTT broker.
 
-import { NOTES } from './synth.js?v=7';
+import { NOTES } from './synth.js?v=8';
 
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const topicFor = (channel) => 'soniphorm/toolkit/' + channel;
 const NAMES = ['A', 'B', 'C', 'D'];
+// The standard Bluetooth MIDI service, which any Bluetooth MIDI device offers.
+export const BLE_SERVICE = '03b80e5a-ede8-4b33-a751-6ce34ec4c700';
+const BLE_CHARACTERISTIC = '7772e5db-3868-4112-a1a9-f2669d106bf3';
 // MIDI is sent on channel 1: controllers 20 to 23, and notes.
 const CCS = [20, 21, 22, 23];
 
@@ -27,12 +30,42 @@ export function createRelay() {
   const held = new Set(); // MIDI notes still on
   const following = new Map(); // "follow" target: the note each input is holding
 
-  function flush() {
-    if (!client?.connected) return;
-    for (const messages of waiting.values()) {
-      for (const message of messages) client.publish(topic, JSON.stringify(message), { qos: 0 });
+  let ble = null; // the Bluetooth MIDI device, once connected: { device, char }
+  let bleQueue = Promise.resolve(); // writes go one after another, so none is lost
+  const live = () => Boolean(client?.connected || ble);
+
+  function startTimer() { timer ??= setInterval(flush, 50); }
+  function stopTimer() { if (!live()) { clearInterval(timer); timer = null; } }
+
+  // A message goes to the internet relay and, if it is MIDI, to the Bluetooth device.
+  function publish(message) {
+    if (client?.connected) client.publish(topic, JSON.stringify(message), { qos: 0 });
+    if (ble && message.midi) {
+      const packet = new Uint8Array([0x80, 0x80, ...message.midi]); // two timestamp bytes, then the message
+      const { char } = ble;
+      bleQueue = bleQueue.then(() => char.writeValueWithoutResponse(packet)).catch(() => {});
     }
+  }
+
+  function flush() {
+    if (!live()) return;
+    for (const messages of waiting.values()) messages.forEach(publish);
     waiting.clear();
+  }
+
+  // Ends every note that is still on, wherever it is going.
+  function endNotes() {
+    for (const note of held) publish({ midi: [0x80, note, 0] });
+    held.clear();
+    following.clear();
+    waiting.clear();
+  }
+
+  function closeInternet() {
+    endNotes();
+    client?.end(!client.connected); // let the note-offs go out first
+    client = null;
+    stopTimer();
   }
 
   // Each input keeps its own note, so a silent one doesn't cut off another.
@@ -61,7 +94,7 @@ export function createRelay() {
       ...NOTES.map((n) => ({ id: 'relay.note' + n, label: 'MIDI note ' + n, kind: 'trigger' })),
     ],
     set(target, value, from, exact) {
-      if (!client?.connected) return;
+      if (!live()) return;
       const name = target.slice('relay.'.length);
       if (name === 'follow') {
         const note = exact ?? Math.round(value * 127);
@@ -78,28 +111,46 @@ export function createRelay() {
       const every = name.startsWith('trigger') || name.startsWith('note');
       waiting.set(name, [...(every ? waiting.get(name) ?? [] : []), message]);
     },
-    rest(from) { if (client?.connected) follow(from, 0); }, // let go of one input's note
-    release() { if (client?.connected) for (const from of [...following.keys()]) follow(from, 0); },
+    rest(from) { if (live()) follow(from, 0); }, // let go of one input's note
+    release() { if (live()) for (const from of [...following.keys()]) follow(from, 0); },
     async connect(channel, onState) {
       await loadMqtt();
-      this.disconnect();
+      closeInternet();
       topic = topicFor(channel);
       client = window.mqtt.connect(BROKER, { reconnectPeriod: 2000 });
       client.on('connect', () => onState('Connected. Sending on channel ' + channel + '.'));
       client.on('reconnect', () => onState('Reconnecting...'));
       client.on('error', (e) => onState('Connection problem: ' + e.message));
-      timer = setInterval(flush, 50);
+      startTimer();
     },
-    disconnect() {
-      clearInterval(timer);
-      if (client?.connected) {
-        for (const note of held) client.publish(topic, JSON.stringify({ midi: [0x80, note, 0] }), { qos: 0 });
-      }
-      held.clear();
-      following.clear();
-      waiting.clear();
-      client?.end(!client.connected); // let the note-offs go out first
-      client = null;
+    disconnect: closeInternet,
+    get bluetooth() { return ble?.device.name || (ble ? 'Bluetooth device' : ''); },
+    onBluetoothLost: () => {},
+    async connectBluetooth() {
+      if (!navigator.bluetooth) throw new Error('This browser cannot use Bluetooth. On an iPhone, use the Bluefy browser.');
+      const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [BLE_SERVICE] }] });
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(BLE_SERVICE);
+      const char = await service.getCharacteristic(BLE_CHARACTERISTIC);
+      device.addEventListener('gattserverdisconnected', () => {
+        if (ble?.device !== device) return; // we closed it ourselves
+        ble = null;
+        held.clear();
+        following.clear();
+        waiting.clear();
+        stopTimer();
+        relay.onBluetoothLost();
+      });
+      ble = { device, char };
+      startTimer();
+    },
+    disconnectBluetooth() {
+      if (!ble) return;
+      endNotes();
+      const { device } = ble;
+      ble = null;
+      stopTimer();
+      bleQueue = bleQueue.then(() => device.gatt.disconnect());
     },
   };
   return relay;
