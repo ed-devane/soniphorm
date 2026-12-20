@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
     <header class="header">
@@ -57,11 +57,13 @@
                 </div>
                 <p class="hint">The top strip shows the note being heard: the louder it is, the taller the mark. Sounds quieter than the gate level, or outside the range, send no note.</p>
                 <div id="mic-meters"></div>
-                <h4>Key and scale</h4>
+                <h4><button class="fold" aria-expanded="false" aria-controls="scale-body">Key and scale</button></h4>
+                <div class="body closed" id="scale-body">
                 <p class="row"><button class="btn-secondary" id="learn">Learn</button> <button class="btn-secondary" id="play-loop" disabled>Play loop</button></p>
                 <p class="hint">Tap Learn, play or sing for 10 to 30 seconds, then tap Stop learning. Play loop repeats it on the oscillator and sends its notes to your routes.</p>
                 <p class="row" id="guesses"></p>
                 <p class="row"><label>Key <select id="root"></select></label> <label>Snap to <select id="scale"></select></label></p>
+                </div>
                 </div>
                 <p class="status" id="mic-status" role="status"></p>
             </section>
