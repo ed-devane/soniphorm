@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=19';
-import { createTilt } from './sources/tilt.js?v=19';
-import { createMic } from './sources/mic.js?v=19';
-import { noteName } from './sources/pitch.js?v=19';
-import { createCamera } from './sources/camera.js?v=19';
-import { createGps } from './sources/gps.js?v=19';
-import { createRecorder, createPlayer } from './sources/loop.js?v=19';
-import { createVoice } from './outputs/voice.js?v=19';
-import { createKeys } from './sources/keys.js?v=19';
-import { createTuner, tuning } from './sources/tuner.js?v=19';
-import { createFaders } from './sources/faders.js?v=19';
-import { createDrive, drawDrive } from './controls/drive.js?v=19';
-import { createSynth, NOTES } from './outputs/synth.js?v=19';
-import { createRelay } from './outputs/relay.js?v=19';
+import { createRouter, newRoute } from './router.js?v=20';
+import { createTilt } from './sources/tilt.js?v=20';
+import { createMic } from './sources/mic.js?v=20';
+import { noteName } from './sources/pitch.js?v=20';
+import { createCamera } from './sources/camera.js?v=20';
+import { createGps } from './sources/gps.js?v=20';
+import { createRecorder, createPlayer } from './sources/loop.js?v=20';
+import { createVoice } from './outputs/voice.js?v=20';
+import { createKeys } from './sources/keys.js?v=20';
+import { createTuner, tuning } from './sources/tuner.js?v=20';
+import { createFaders } from './sources/faders.js?v=20';
+import { createDrive, drawDrive } from './controls/drive.js?v=20';
+import { createSynth, NOTES } from './outputs/synth.js?v=20';
+import { createRelay } from './outputs/relay.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -48,7 +48,7 @@ const keyboard = {
   ],
 };
 const tilt = createTilt();
-const faders = createFaders($('faders'), (id, value) => { introduce('faders'); emit(id, value); });
+const faders = createFaders($('faders'), (id, value) => emit(id, value));
 const sources = [tilt, mic, camera, keyboard, faders, gps];
 const synth = createSynth(getContext, getOutput);
 const relay = createRelay();
@@ -179,7 +179,12 @@ function open(id, yes) {
 }
 for (const fold of document.querySelectorAll('.fold')) {
   const id = fold.getAttribute('aria-controls').replace('-body', '');
-  fold.addEventListener('click', () => open(id, fold.getAttribute('aria-expanded') !== 'true'));
+  fold.addEventListener('click', () => {
+    const yes = fold.getAttribute('aria-expanded') !== 'true';
+    open(id, yes);
+    // These have no Start button: opening one is what puts it in the patch.
+    if (yes && (id === 'keys' || id === 'faders')) introduce(id);
+  });
 }
 
 for (const source of sources) {
@@ -432,7 +437,6 @@ keyVoice.a4 = saved.a4 ?? 440;
 let keyHeld = null;
 let keyPosition = 0;
 const keys = createKeys($('piano'), (note) => {
-  introduce('keys');
   keyHeld = note;
   keyVoice.play(note);
   if (note !== null) keyPosition = (note - keys.base) / 12;
