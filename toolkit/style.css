@@ -107,6 +107,10 @@
 #cam-device { max-width: 100%; }
 .toolkit [hidden] { display: none; }
 .swatch { width: 2.2rem; height: 2.2rem; border: 1px solid #111111; }
+/* Full screen: the stage keeps the picture's shape and fills the screen, on a black backdrop. */
+.stage.full { position: fixed; z-index: 100; left: 50%; top: 50%; width: min(100vw, calc(100vh * var(--ar, 1.333))); transform: translate(-50%, -50%); box-shadow: 0 0 0 200vmax #000000; }
+.stage .cam-exit { position: fixed; top: 0.6rem; right: 0.6rem; z-index: 101; background: rgba(255, 255, 255, 0.85); }
+body.performing { overflow: hidden; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
 .route { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; border-bottom: 1px solid var(--border); padding: 0.6rem 0; font-size: 0.85rem; }
 .route .note-pick { grid-column: 1 / -1; font-size: 0.8rem; display: flex; gap: 1rem; flex-wrap: wrap; }

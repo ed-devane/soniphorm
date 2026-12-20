@@ -1,8 +1,8 @@
 // Camera: a grid over the picture. A zone fires when something moves inside it,
 // when the picked colour is in it, or when a fingertip is in it.
 
-import { colourMatcher, zoneColour } from './colour.js?v=24';
-import { loadFingertips } from './hands.js?v=24';
+import { colourMatcher, zoneColour } from './colour.js?v=26';
+import { loadFingertips } from './hands.js?v=26';
 
 // Share of movement (0 to 1) in each zone between two greyscale frames.
 export function zoneMovement(before, after, width, height, cols, rows) {
@@ -211,9 +211,16 @@ export function createCamera(video, canvas) {
     last = grey;
   }
 
+  let handSeen = 0;
+  let handHint = false;
   function point() {
     if (!fingertips) return;
-    tips = fingertips(video).map((p) => ({ x: camera.mirrored ? 1 - p.x : p.x, y: p.y }));
+    try { tips = fingertips(video).map((p) => ({ x: camera.mirrored ? 1 - p.x : p.x, y: p.y })); }
+    catch { return; } // a frame the tracker could not use: try the next
+    // Say so when nothing is found, rather than leaving it looking broken.
+    const now = performance.now();
+    if (tips.length) { handSeen = now; if (handHint) { handHint = false; camera.onStatus(''); } }
+    else if (!handHint && now - (handSeen || (handSeen = now)) > 2500) { handHint = true; camera.onStatus('No hand seen. Hold your hand up so the camera sees all of it, with the finger pointing up.'); }
     for (let i = 0; i < camera.cols * camera.rows; i++) {
       const col = i % camera.cols;
       const row = Math.floor(i / camera.cols);

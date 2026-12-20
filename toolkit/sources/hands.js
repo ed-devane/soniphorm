@@ -9,11 +9,13 @@ let loading = null;
 async function load() {
   const { FilesetResolver, HandLandmarker } = await import(LIB + '/vision_bundle.mjs');
   const files = await FilesetResolver.forVisionTasks(LIB + '/wasm');
-  const make = (delegate) => HandLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2,
+  // Lower bars than the default 0.5, so a hand in dim light or part out of frame still counts.
+  // The processor is used, not the graphics chip: on some phones the graphics chip starts
+  // without an error and then never finds a hand.
+  return HandLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 2,
+    minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
   });
-  // The graphics chip is faster, but not every phone allows it.
-  try { return await make('GPU'); } catch { return make('CPU'); }
 }
 
 // Resolves to a function giving the tip of each index finger seen, as 0 to 1 across and down.

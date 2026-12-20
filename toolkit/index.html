@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
     <header class="bar">
@@ -72,7 +72,8 @@
             <section class="card">
                 <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="camera-body">Camera grid</button></h2><button class="btn-secondary" id="camera-start">Start</button></div>
                 <div class="body closed" id="camera-body">
-                <div class="stage"><video id="cam-video" playsinline muted></video><canvas id="cam-grid"></canvas></div>
+                <div class="stage" id="cam-stage"><video id="cam-video" playsinline muted></video><canvas id="cam-grid"></canvas><button class="btn-secondary cam-exit" id="cam-exit" hidden>Exit full screen</button></div>
+                <p class="row"><button class="btn-secondary" id="cam-full">Full screen</button></p>
                 <p class="row"><label>Camera <select id="cam-device" disabled><option value="">Tap Start</option></select></label></p>
                 <p class="row"><label>Across <select id="cam-cols"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label>Down <select id="cam-rows"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label><input type="checkbox" id="cam-mirror"> Mirror</label></p>
                 <p class="row"><label>Fire on <select id="cam-mode"><option value="movement">Movement</option><option value="colour">Colour</option><option value="finger">Fingertip</option></select></label></p>
@@ -143,6 +144,6 @@
         <p class="row"><button class="btn-secondary" id="add-route">Add route</button> <button class="plain" id="reset">Reset patch</button></p>
         </div>
     </main>
-    <script type="module" src="app.js?v=24"></script>
+    <script type="module" src="app.js?v=26"></script>
 </body>
 </html>

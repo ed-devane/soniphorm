@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=24';
-import { createTilt } from './sources/tilt.js?v=24';
-import { createMic } from './sources/mic.js?v=24';
-import { noteName } from './sources/pitch.js?v=24';
-import { createCamera } from './sources/camera.js?v=24';
-import { createGps } from './sources/gps.js?v=24';
-import { createRecorder, createPlayer } from './sources/loop.js?v=24';
-import { createVoice } from './outputs/voice.js?v=24';
-import { createKeys } from './sources/keys.js?v=24';
-import { createTuner, tuning } from './sources/tuner.js?v=24';
-import { createFaders } from './sources/faders.js?v=24';
-import { createDrive, drawDrive } from './controls/drive.js?v=24';
-import { createSynth, NOTES } from './outputs/synth.js?v=24';
-import { createRelay } from './outputs/relay.js?v=24';
+import { createRouter, newRoute } from './router.js?v=26';
+import { createTilt } from './sources/tilt.js?v=26';
+import { createMic } from './sources/mic.js?v=26';
+import { noteName } from './sources/pitch.js?v=26';
+import { createCamera } from './sources/camera.js?v=26';
+import { createGps } from './sources/gps.js?v=26';
+import { createRecorder, createPlayer } from './sources/loop.js?v=26';
+import { createVoice } from './outputs/voice.js?v=26';
+import { createKeys } from './sources/keys.js?v=26';
+import { createTuner, tuning } from './sources/tuner.js?v=26';
+import { createFaders } from './sources/faders.js?v=26';
+import { createDrive, drawDrive } from './controls/drive.js?v=26';
+import { createSynth, NOTES } from './outputs/synth.js?v=26';
+import { createRelay } from './outputs/relay.js?v=26';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -338,6 +338,23 @@ mic.onHeard = (note, level) => {
   lit = mark;
 };
 camera.sensitivity = saved.sense ?? camera.sensitivity;
+// Full screen: the picture fills the screen, for watching while performing. Phones that
+// won't take the browser's own full screen still get the page's, which hides everything else.
+const stage = $('cam-stage');
+function fullScreen(yes) {
+  const aspect = $('cam-video').videoWidth / ($('cam-video').videoHeight || 1);
+  if (aspect) stage.style.setProperty('--ar', aspect);
+  stage.classList.toggle('full', yes);
+  document.body.classList.toggle('performing', yes);
+  $('cam-exit').hidden = !yes;
+  if (yes) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$('cam-full').addEventListener('click', () => fullScreen(true));
+$('cam-exit').addEventListener('click', () => fullScreen(false));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stage.classList.contains('full')) fullScreen(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stage.classList.contains('full')) fullScreen(false); });
+$('cam-video').addEventListener('resize', () => { const v = $('cam-video'); if (v.videoWidth) stage.style.setProperty('--ar', v.videoWidth / v.videoHeight); });
 $('cam-sense').value = camera.sensitivity;
 $('cam-sense').addEventListener('input', (e) => { camera.sensitivity = Number(e.target.value); save(); });
 function setMirror(on) {
