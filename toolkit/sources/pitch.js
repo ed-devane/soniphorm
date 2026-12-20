@@ -61,10 +61,10 @@ export function createNoteTracker(hold) {
   let note = null;
   let candidate = null;
   let times = 0;
-  return (midi) => {
+  return (midi, need = hold) => {
     times = midi === candidate ? times + 1 : 1;
     candidate = midi;
-    if (times >= hold) note = candidate;
+    if (times >= need) note = candidate;
     return note;
   };
 }

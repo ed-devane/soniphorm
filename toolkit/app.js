@@ -1,18 +1,18 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js';
-import { createTilt } from './sources/tilt.js';
-import { createMic } from './sources/mic.js';
-import { noteName } from './sources/pitch.js';
-import { createCamera } from './sources/camera.js';
-import { createGps } from './sources/gps.js';
-import { ROOTS, SCALES, guessKeys, allowedNotes, snap, degreeNote } from './sources/key.js?v=1';
-import { createRecorder, createPlayer } from './sources/loop.js';
-import { createVoice } from './outputs/voice.js';
-import { createKeys } from './sources/keys.js';
-import { createTuner, tuning } from './sources/tuner.js';
-import { createSynth } from './outputs/synth.js';
-import { createRelay } from './outputs/relay.js';
+import { createRouter, newRoute } from './router.js?v=2';
+import { createTilt } from './sources/tilt.js?v=2';
+import { createMic } from './sources/mic.js?v=2';
+import { noteName } from './sources/pitch.js?v=2';
+import { createCamera } from './sources/camera.js?v=2';
+import { createGps } from './sources/gps.js?v=2';
+import { ROOTS, SCALES, guessKeys, allowedNotes, snap, degreeNote } from './sources/key.js?v=2';
+import { createRecorder, createPlayer } from './sources/loop.js?v=2';
+import { createVoice } from './outputs/voice.js?v=2';
+import { createKeys } from './sources/keys.js?v=2';
+import { createTuner, tuning } from './sources/tuner.js?v=2';
+import { createSynth } from './outputs/synth.js?v=2';
+import { createRelay } from './outputs/relay.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -74,7 +74,7 @@ function save() {
   try {
     localStorage.setItem(STORE, JSON.stringify(
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
-        gate: mic.gate, low: mic.low, high: mic.high, size: gps.size,
+        gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
         a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, sound: soundOn, wave: $('wave').value,
         root: $('root').value, scale: $('scale').value, played, take }));
   } catch { /* private browsing: the patch just isn't kept */ }
@@ -150,6 +150,14 @@ mic.low = saved.low ?? mic.low;
 mic.high = saved.high ?? mic.high;
 $('mic-gate').value = mic.gate;
 $('mic-gate').addEventListener('input', (e) => { mic.gate = Number(e.target.value); save(); });
+
+function showSettle() {
+  $('mic-settle').value = mic.settle;
+  $('mic-settle-text').textContent = mic.settle + ' ms';
+}
+mic.settle = saved.settle ?? mic.settle;
+showSettle();
+$('mic-settle').addEventListener('input', (e) => { mic.settle = Number(e.target.value); showSettle(); save(); });
 
 const ends = [$('mic-low'), $('mic-high')];
 function showRange() {
@@ -472,7 +480,7 @@ function keepPatches() {
 // A patch is the routes and how the inputs are set up.
 const snapshot = () => JSON.parse(JSON.stringify({
   routes: router.routes, cols: camera.cols, rows: camera.rows, sense: camera.sensitivity, mirror: camera.mirrored,
-  gate: mic.gate, low: mic.low, high: mic.high, size: gps.size,
+  gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
   root: $('root').value, scale: $('scale').value, played,
 }));
 function load(patch) {
@@ -485,6 +493,8 @@ function load(patch) {
   setMirror(Boolean(p.mirror));
   Object.assign(mic, { gate: p.gate, low: p.low, high: p.high });
   $('mic-gate').value = p.gate;
+  mic.settle = p.settle ?? 80;
+  showSettle();
   showRange();
   gps.resize(p.size);
   $('gps-size').value = p.size;

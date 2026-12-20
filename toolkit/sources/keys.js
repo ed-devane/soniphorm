@@ -1,6 +1,6 @@
 // A one octave piano keyboard, C to C. One note at a time.
 
-import { ROOTS } from './key.js?v=1';
+import { ROOTS } from './key.js?v=2';
 
 // press(midi) when a key goes down or the finger slides to another, press(null)
 // when it lifts.

@@ -1,7 +1,7 @@
 // Microphone: level, gate (on while loud enough) and note. A note is only
 // reported while the gate is open and it falls inside the chosen range.
 
-import { detectPitch, createNoteTracker } from './pitch.js';
+import { detectPitch, createNoteTracker } from './pitch.js?v=2';
 
 export function createMic(getContext) {
   let stream = null;
@@ -16,6 +16,7 @@ export function createMic(getContext) {
     gate: 0.08, // loudness that opens the gate, set by the slider
     low: 36, // lowest and highest note listened for (MIDI numbers), set by the range slider
     high: 72,
+    settle: 80, // milliseconds a note must hold before it's sent
     onHeard: () => {}, // told the steady note (in or out of the range, or null) and its level
     onNote: () => {}, // told the steady note inside the range, or null, about 25 times a second
     signals: [
@@ -47,7 +48,9 @@ export function createMic(getContext) {
         if (next !== open) { open = next; emit('mic.gate', open ? 1 : 0); }
         mic.onHeard(trackHeard(open ? found.midi : null), level);
         const wanted = open && found.midi >= mic.low && found.midi <= mic.high ? found.midi : null;
-        mic.onNote(track(wanted));
+        const need = Math.max(1, Math.round(mic.settle / 40)); // readings are 40 ms apart
+        // Silence is taken sooner, so long smoothing doesn't leave notes hanging.
+        mic.onNote(track(wanted, wanted === null ? Math.min(3, need) : need));
       }, 40);
     },
     stop() {

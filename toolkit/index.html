@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=10">
+    <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
     <header class="header">
@@ -47,6 +47,7 @@
                 <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="mic-body">Microphone</button></h2><button class="btn-secondary" id="mic-start">Start</button></div>
                 <div class="body closed" id="mic-body">
                 <label class="wide">Gate level <input type="range" id="mic-gate" min="0.02" max="0.6" step="0.01" value="0.08"></label>
+                <label class="wide">Smoothing <span id="mic-settle-text"></span> <input type="range" id="mic-settle" min="40" max="400" step="40" value="80"></label>
                 <div class="wide">Note range <span id="mic-range-text"></span>
                     <div class="heard" id="mic-heard" aria-hidden="true"></div>
                     <div class="range2">
@@ -127,6 +128,6 @@
             </section>
         </div>
     </main>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=2"></script>
 </body>
 </html>
