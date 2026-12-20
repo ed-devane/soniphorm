@@ -9,7 +9,8 @@ export function newRoute(from = '', to = '') {
 
 // getKind(targetId) is 'value' or 'trigger'. send(targetId, number, from, note, route) delivers.
 // Inputs that play notes also give the note itself (0 when it stops).
-export function createRouter(getKind, send) {
+// spread(route, n) says what a route from 'camera.zones' becomes for zone n.
+export function createRouter(getKind, send, spread = (route) => route) {
   let routes = [];
   const memory = new Map(); // per route: last smoothed value, or whether it is on
 
@@ -17,23 +18,29 @@ export function createRouter(getKind, send) {
     get routes() { return routes; },
     setRoutes(next) { routes = next; memory.clear(); },
     emit(signal, value, note) {
-      for (const route of routes) {
-        if (route.from !== signal || !route.to) continue;
+      routes.forEach((own, index) => {
+        // One route from "All zones" acts as a route of its own for every zone.
+        const zone = /^camera\.zone(\d+)$/.exec(signal);
+        const grouped = own.from === 'camera.zones' && zone;
+        if (!grouped && own.from !== signal) return;
+        const route = grouped ? spread(own, Number(zone[1])) : own;
+        if (!route.to) return;
+        const key = grouped ? index + signal : own;
         const kind = getKind(route.to);
         let input = route.invert ? 1 - clamp(value) : clamp(value);
         if (kind === 'trigger' && note !== undefined) input = note ? 1 : 0; // any note presses, silence lets go
         if (kind === 'trigger') {
           // Fires on the way up through the threshold, releases a little below it.
-          const on = memory.get(route) === true;
+          const on = memory.get(key) === true;
           const next = on ? input > route.threshold - 0.05 : input >= route.threshold && input > 0;
-          if (next !== on) { memory.set(route, next); send(route.to, next ? 1 : 0, route.from, note, route); }
+          if (next !== on) { memory.set(key, next); send(route.to, next ? 1 : 0, route.from, note, route); }
         } else if (kind === 'value') {
-          const last = memory.get(route);
+          const last = memory.get(key);
           const eased = last === undefined ? input : last + (input - last) * (1 - route.smooth);
-          memory.set(route, eased);
+          memory.set(key, eased);
           send(route.to, route.min + (route.max - route.min) * eased, route.from, note, route);
         }
-      }
+      });
     },
   };
 }

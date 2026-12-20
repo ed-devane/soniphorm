@@ -1,8 +1,8 @@
 // Camera: a grid over the picture. A zone fires when something moves inside it,
 // when the picked colour is in it, or when a fingertip is in it.
 
-import { colourMatcher, zoneColour } from './colour.js?v=20';
-import { loadFingertips } from './hands.js?v=20';
+import { colourMatcher, zoneColour } from './colour.js?v=21';
+import { loadFingertips } from './hands.js?v=21';
 
 // Share of movement (0 to 1) in each zone between two greyscale frames.
 export function zoneMovement(before, after, width, height, cols, rows) {
@@ -109,7 +109,8 @@ export function createCamera(video, canvas) {
       return Array.from({ length: camera.cols * camera.rows },
         (_, i) => ({ id: 'camera.amount' + (i + 1), label: 'Zone ' + (i + 1) + ' amount' }));
     },
-    get signals() { return [...camera.zones, ...camera.amounts]; },
+    // "All zones" is one source standing for every zone: patch it once and each zone plays its own note.
+    get signals() { return [{ id: 'camera.zones', label: 'All zones' }, ...camera.zones, ...camera.amounts]; },
     get meters() { return camera.amounts; }, // the amount bars show the gate too, so only they are drawn
     setGrid(cols, rows) {
       release();

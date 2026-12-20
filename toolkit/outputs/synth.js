@@ -53,6 +53,7 @@ export function createSynth(getContext, getOutput) {
     targets: [
       { id: 'synth.pitch', label: 'Tone: pitch', kind: 'value' },
       { id: 'synth.bright', label: 'Tone: brightness', kind: 'value' },
+      { id: 'synth.notes', label: 'Play notes (a note for each zone)', kind: 'trigger' },
       ...NOTES.map((_, i) => ({ id: 'synth.note' + (i + 1), label: 'Play note ' + (i + 1), kind: 'trigger' })),
     ],
     set(target, value) {
@@ -62,7 +63,7 @@ export function createSynth(getContext, getOutput) {
         drone.frequency.setTargetAtTime(hz(48 + value * 24), t, 0.03);
         droneGain.gain.setTargetAtTime(0.25, t, 0.05);
       } else if (target === 'synth.bright') setBright(value);
-      else if (value) pluck(NOTES[Number(target.slice('synth.note'.length)) - 1]);
+      else if (value && NOTES[Number(target.slice('synth.note'.length)) - 1]) pluck(NOTES[Number(target.slice('synth.note'.length)) - 1]);
     },
     hush() { droneGain?.gain.setTargetAtTime(0, getContext().currentTime, 0.05); },
   };

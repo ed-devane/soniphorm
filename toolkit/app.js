@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=20';
-import { createTilt } from './sources/tilt.js?v=20';
-import { createMic } from './sources/mic.js?v=20';
-import { noteName } from './sources/pitch.js?v=20';
-import { createCamera } from './sources/camera.js?v=20';
-import { createGps } from './sources/gps.js?v=20';
-import { createRecorder, createPlayer } from './sources/loop.js?v=20';
-import { createVoice } from './outputs/voice.js?v=20';
-import { createKeys } from './sources/keys.js?v=20';
-import { createTuner, tuning } from './sources/tuner.js?v=20';
-import { createFaders } from './sources/faders.js?v=20';
-import { createDrive, drawDrive } from './controls/drive.js?v=20';
-import { createSynth, NOTES } from './outputs/synth.js?v=20';
-import { createRelay } from './outputs/relay.js?v=20';
+import { createRouter, newRoute } from './router.js?v=21';
+import { createTilt } from './sources/tilt.js?v=21';
+import { createMic } from './sources/mic.js?v=21';
+import { noteName } from './sources/pitch.js?v=21';
+import { createCamera } from './sources/camera.js?v=21';
+import { createGps } from './sources/gps.js?v=21';
+import { createRecorder, createPlayer } from './sources/loop.js?v=21';
+import { createVoice } from './outputs/voice.js?v=21';
+import { createKeys } from './sources/keys.js?v=21';
+import { createTuner, tuning } from './sources/tuner.js?v=21';
+import { createFaders } from './sources/faders.js?v=21';
+import { createDrive, drawDrive } from './controls/drive.js?v=21';
+import { createSynth, NOTES } from './outputs/synth.js?v=21';
+import { createRelay } from './outputs/relay.js?v=21';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -56,18 +56,25 @@ const voice = createVoice(getContext, getOutput);
 const outputs = [synth, relay];
 
 const targetById = new Map(outputs.flatMap((o) => o.targets.map((t) => [t.id, { ...t, output: o }])));
-const router = createRouter((id) => targetById.get(id)?.kind, (id, v, from, note, route) => targetById.get(id).output.set(id, v, from, note, route));
+// A route from "All zones" becomes a route for each zone: its own note on the phone's tone or on MIDI.
+const spreadZone = (r, n) => r.to === 'synth.notes' ? { ...r, to: 'synth.note' + n }
+  : r.to === 'relay.note' ? { ...r, note: NOTES[n - 1] ?? r.note }
+  : r;
+const router = createRouter((id) => targetById.get(id)?.kind, (id, v, from, note, route) => targetById.get(id).output.set(id, v, from, note, route), spreadZone);
 
 const route = (from, to, extra = {}) => ({ ...newRoute(from, to), ...extra });
 // What each input is patched to the first time it is used.
 const starter = {
   tilt: () => [route('tilt.roll', 'synth.pitch', { smooth: 0.5 }), route('tilt.pitch', 'synth.bright', { smooth: 0.5 })],
   mic: () => [route('mic.note', 'relay.follow')],
-  camera: () => camera.zones.map(({ id }, i) => route(id, 'synth.note' + (i + 1))),
+  camera: () => [route('camera.zones', 'synth.notes')],
   keys: () => [route('keys.note', 'relay.follow')],
   faders: () => faders.signals.map(({ id }) => route(id, 'relay.cc', { cc: 19 + Number(id.slice('fader.'.length)) })),
   gps: () => [route('gps.east', 'relay.cc', { cc: 24 }), route('gps.north', 'relay.cc', { cc: 25 })],
 };
+// Inputs that are on now. A stopped input's routes are kept but not listed.
+const active = new Set();
+const inputOf = (from) => { const part = from.split('.')[0]; return part === 'fader' ? 'faders' : part; };
 // Inputs already patched once. Routes you remove are not put back.
 const introduced = new Set();
 function introduce(id) {
@@ -79,7 +86,7 @@ function introduce(id) {
 // Gives every zone in the grid that has no route a note of its own, on whichever
 // outputs the other zones already play: the phone, MIDI, or both.
 function fillZones(routes) {
-  const notes = routes.filter((r) => r.from.startsWith('camera.zone'));
+  const notes = routes.filter((r) => /^camera\.zone\d+$/.test(r.from));
   if (!notes.length) return routes; // the camera isn't patched, so there is nothing to continue
   const midi = notes.some((r) => r.to === 'relay.note');
   const sound = !midi || notes.some((r) => r.to.startsWith('synth.note'));
@@ -183,7 +190,10 @@ for (const fold of document.querySelectorAll('.fold')) {
     const yes = fold.getAttribute('aria-expanded') !== 'true';
     open(id, yes);
     // These have no Start button: opening one is what puts it in the patch.
-    if (yes && (id === 'keys' || id === 'faders')) introduce(id);
+    if (id === 'keys' || id === 'faders') {
+      if (yes) { active.add(id); introduce(id); } else active.delete(id);
+      drawPatch();
+    }
   });
 }
 
@@ -197,6 +207,8 @@ for (const source of sources) {
     if (running) {
       source.stop();
       running = false;
+      active.delete(source.id);
+      drawPatch();
       open(source.id, false);
       button.textContent = 'Start';
       note.textContent = '';
@@ -209,7 +221,9 @@ for (const source of sources) {
       getContext(); // must be made during a tap on iPhone
       await source.start(emit, { status: (text) => { note.textContent = text; } });
       running = true;
+      active.add(source.id);
       introduce(source.id);
+      drawPatch();
       open(source.id, true);
       button.textContent = 'Stop';
       keepAwake();
@@ -535,15 +549,15 @@ function changePatch(routes) {
 
 function drawPatch() {
   // Nothing to patch until an input has been started.
-  $('patch').hidden = !introduced.size && !router.routes.length;
+  $('patch').hidden = !active.size;
   const list = $('routes');
   list.textContent = '';
   router.routes.forEach((r, index) => {
-    if (offGrid(r)) return;
+    if (offGrid(r) || (r.from && !active.has(inputOf(r.from)))) return;
     const row = document.createElement('div');
     row.className = 'route';
 
-    const from = picker(sources.map((s) => ({ name: s.name, items: s.signals })), r.from, 'When');
+    const from = picker(sources.filter((s) => active.has(s.id) || s.id === inputOf(r.from)).map((s) => ({ name: s.name, items: s.signals })), r.from, 'When');
     const to = picker(outputs.map((o) => ({ name: o.name, items: o.targets })), r.to, 'Do');
     from.className = 'from';
     to.className = 'to';
@@ -590,7 +604,11 @@ function drawPatch() {
         wrap.append(box, ' ', hint);
         return wrap;
       };
-      if (r.to === 'relay.note') pick.append(field('Note', 'note', 0, 127, noteName));
+      if (r.to === 'relay.note' && r.from === 'camera.zones') {
+        const each = document.createElement('span');
+        each.textContent = 'A note for each zone, from ' + noteName(NOTES[0]);
+        pick.append(each);
+      } else if (r.to === 'relay.note') pick.append(field('Note', 'note', 0, 127, noteName));
       if (r.to === 'relay.cc') pick.append(field('Controller', 'cc', 0, 127));
       pick.append(field('Channel', 'channel', 1, 16));
       notePick = pick;
@@ -683,7 +701,7 @@ $('patches').addEventListener('change', () => {
   if (!name) return;
   $('patch-name').value = name;
   load(patches[name]);
-  $('patch-status').textContent = 'Loaded "' + name + '".';
+  $('patch-status').textContent = 'Loaded "' + name + '". Its routes show once their inputs are on.';
 });
 $('patch-save').addEventListener('click', () => {
   const name = $('patch-name').value.trim();
