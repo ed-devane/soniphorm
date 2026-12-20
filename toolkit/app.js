@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=22';
-import { createTilt } from './sources/tilt.js?v=22';
-import { createMic } from './sources/mic.js?v=22';
-import { noteName } from './sources/pitch.js?v=22';
-import { createCamera } from './sources/camera.js?v=22';
-import { createGps } from './sources/gps.js?v=22';
-import { createRecorder, createPlayer } from './sources/loop.js?v=22';
-import { createVoice } from './outputs/voice.js?v=22';
-import { createKeys } from './sources/keys.js?v=22';
-import { createTuner, tuning } from './sources/tuner.js?v=22';
-import { createFaders } from './sources/faders.js?v=22';
-import { createDrive, drawDrive } from './controls/drive.js?v=22';
-import { createSynth, NOTES } from './outputs/synth.js?v=22';
-import { createRelay } from './outputs/relay.js?v=22';
+import { createRouter, newRoute } from './router.js?v=23';
+import { createTilt } from './sources/tilt.js?v=23';
+import { createMic } from './sources/mic.js?v=23';
+import { noteName } from './sources/pitch.js?v=23';
+import { createCamera } from './sources/camera.js?v=23';
+import { createGps } from './sources/gps.js?v=23';
+import { createRecorder, createPlayer } from './sources/loop.js?v=23';
+import { createVoice } from './outputs/voice.js?v=23';
+import { createKeys } from './sources/keys.js?v=23';
+import { createTuner, tuning } from './sources/tuner.js?v=23';
+import { createFaders } from './sources/faders.js?v=23';
+import { createDrive, drawDrive } from './controls/drive.js?v=23';
+import { createSynth, NOTES } from './outputs/synth.js?v=23';
+import { createRelay } from './outputs/relay.js?v=23';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -746,7 +746,7 @@ function showReceiveLink() {
 function disconnect() {
   relay.disconnect();
   sending = false;
-  $('connect').textContent = 'Connect';
+  $('connect').textContent = 'Internet relay: connect';
   state('');
 }
 $('channel').addEventListener('change', () => { if (sending) disconnect(); showReceiveLink(); save(); });
@@ -758,7 +758,7 @@ $('connect').addEventListener('click', async () => {
     state('Connecting...');
     await relay.connect(channel, state);
     sending = true;
-    $('connect').textContent = 'Disconnect';
+    $('connect').textContent = 'Internet relay: disconnect';
   } catch (error) {
     state(error.message);
   }
@@ -766,7 +766,7 @@ $('connect').addEventListener('click', async () => {
 
 // Bluetooth MIDI goes straight to a device, without the internet.
 const showBluetooth = (text = '') => {
-  $('bt-connect').textContent = relay.bluetooth ? 'Disconnect' : 'Connect';
+  $('bt-connect').textContent = relay.bluetooth ? 'Bluetooth MIDI: disconnect' : 'Bluetooth MIDI: connect';
   $('bt-status').textContent = text || (relay.bluetooth ? 'Connected to ' + relay.bluetooth + '.' : '');
 };
 relay.onBluetoothLost = () => showBluetooth('Bluetooth disconnected.');

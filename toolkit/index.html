@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=29">
+    <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
     <header class="bar">
@@ -25,6 +25,16 @@
                 <button id="patch-save">Save patch</button>
                 <button id="patch-delete" class="danger">Delete patch</button>
                 <span class="menu-hint" id="patch-status" role="status"></span>
+                <div class="menu-divider"></div>
+                <button id="bt-connect">Bluetooth MIDI: connect</button>
+                <span class="menu-hint">Straight to a Bluetooth MIDI device, such as a Smart Contact Mic, with no internet. Only the MIDI targets in the patch are sent. Needs Chrome on Android, or Bluefy on iPhone.</span>
+                <span class="menu-hint" id="bt-status" role="status"></span>
+                <div class="menu-divider"></div>
+                <button id="connect">Internet relay: connect</button>
+                <div class="menu-row"><span>Channel</span><input type="text" id="channel" class="menu-select" aria-label="Channel" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+                <span class="menu-hint">Goes over the internet through a free public relay, to the receiving page or Centipede. Anyone who knows the channel name can read or send on it.</span>
+                <span class="menu-hint"><a id="receive-link" href="receive.html" target="_blank">Open the receiving page</a></span>
+                <span class="menu-hint" id="relay-status" role="status"></span>
             </div>
         </div>
     </header>
@@ -133,23 +143,7 @@
         <div id="routes"></div>
         <p class="row"><button class="btn-secondary" id="add-route">Add route</button> <button class="plain" id="reset">Reset patch</button></p>
         </div>
-
-        <h3>Outputs</h3>
-        <div class="cards">
-            <section class="card">
-                <div class="card-head"><h2>Send</h2><button class="btn-secondary" id="connect">Connect</button></div>
-                <label class="wide">Channel <input type="text" id="channel" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-                <p class="hint">Goes over the internet through a free public relay. Anyone who knows the channel name can read or send on it.</p>
-                <p class="hint"><a id="receive-link" href="receive.html" target="_blank">Open the receiving page</a></p>
-                <p class="status" id="relay-status" role="status"></p>
-            </section>
-            <section class="card">
-                <div class="card-head"><h2>Bluetooth MIDI</h2><button class="btn-secondary" id="bt-connect">Connect</button></div>
-                <p class="hint">Straight to a Bluetooth MIDI device, such as a Smart Contact Mic, with no internet. Only the MIDI targets in the patch are sent. Needs Chrome on Android, or Bluefy on iPhone.</p>
-                <p class="status" id="bt-status" role="status"></p>
-            </section>
-        </div>
     </main>
-    <script type="module" src="app.js?v=22"></script>
+    <script type="module" src="app.js?v=23"></script>
 </body>
 </html>

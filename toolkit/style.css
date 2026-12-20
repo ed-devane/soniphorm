@@ -34,6 +34,8 @@
 /* Same shape as the menu in SoniCraft: a list of full-width buttons and label-and-control rows. */
 .context-menu { position: absolute; right: 0; top: calc(100% + 0.4rem); width: min(18rem, 88vw); background: #ffffff; border: 1px solid #111111; padding: 4px; z-index: 20; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); font-family: var(--mono); }
 .context-menu[hidden] { display: none; }
+.context-menu { max-height: calc(100vh - 4.5rem); overflow-y: auto; }
+.context-menu a { color: inherit; }
 .context-menu button { display: block; width: 100%; padding: 8px 12px; background: none; border: none; color: #333333; font: 400 12px var(--mono); text-align: left; letter-spacing: 0; text-transform: none; cursor: pointer; }
 .context-menu button:hover { background: var(--grey-2); color: #111111; }
 .context-menu .danger { color: #b00020; }
