@@ -2,7 +2,7 @@
 /* A slim bar in place of the site menu: this is an app, so the logo is the way home. */
 .bar { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); }
 .bar img { display: block; height: 28px; width: auto; }
-.bar span { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.bar > span { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
 .toolkit { max-width: 960px; margin: 0 auto; padding: 1rem 1rem 4rem; }
 .toolkit h1 { margin-bottom: 0.25rem; }
 .toolkit h2 { font-size: 1.15rem; margin: 0; }
@@ -29,14 +29,22 @@
 .sound { display: flex; gap: 0.4rem; margin-left: auto; align-items: center; }
 .bar .sound button, .bar .sound select { white-space: nowrap; padding: 0.35rem 0.6rem; font-size: 0.75rem; }
 .bar .menu-wrap { position: relative; }
-.bar #menu-btn { display: flex; align-items: center; padding: 0.35rem 0.5rem; }
-.menu { position: absolute; right: 0; top: calc(100% + 0.5rem); width: min(20rem, 88vw); background: #ffffff; border: 1px solid #111111; padding: 0.4rem 0.9rem 0.8rem; z-index: 20; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
-.menu h4 { margin-top: 0.8rem; }
-.menu .row { margin: 0.4rem 0; }
-.menu input[type="text"] { flex: 1; min-width: 0; max-width: none; }
-.menu select { max-width: 100%; }
+.icon-btn { background: none; border: none; color: var(--text-muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 6px 8px; }
+.icon-btn:hover { background: var(--grey-2); color: #111111; }
+/* Same shape as the menu in SoniCraft: a list of full-width buttons and label-and-control rows. */
+.context-menu { position: absolute; right: 0; top: calc(100% + 0.4rem); width: min(18rem, 88vw); background: #ffffff; border: 1px solid #111111; padding: 4px; z-index: 20; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); font-family: var(--mono); }
+.context-menu[hidden] { display: none; }
+.context-menu button { display: block; width: 100%; padding: 8px 12px; background: none; border: none; color: #333333; font: 400 12px var(--mono); text-align: left; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.context-menu button:hover { background: var(--grey-2); color: #111111; }
+.context-menu .danger { color: #b00020; }
+.menu-row { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: 11px; }
+.menu-row span { min-width: 48px; color: var(--text-muted); flex-shrink: 0; }
+.menu-select { flex: 1; min-width: 0; width: 100%; padding: 4px 8px; font: 400 11px var(--mono); border: 1px solid var(--border, #cccccc); background: #ffffff; color: #111111; }
+.menu-divider { height: 1px; margin: 4px 0; background: var(--grey-2); }
+.menu-hint { display: block; padding: 2px 12px 6px; font-size: 10px; color: var(--text-muted); font-style: italic; }
+.menu-hint:empty { display: none; }
 @media (max-width: 560px) {
-  .bar span { display: none; }
+  .bar > span { display: none; }
   .bar { gap: 0.5rem; padding: 0.6rem 0.75rem; }
   .bar img { height: 22px; }
   .bar .sound { gap: 0.3rem; }

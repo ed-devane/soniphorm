@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=18';
-import { createTilt } from './sources/tilt.js?v=18';
-import { createMic } from './sources/mic.js?v=18';
-import { noteName } from './sources/pitch.js?v=18';
-import { createCamera } from './sources/camera.js?v=18';
-import { createGps } from './sources/gps.js?v=18';
-import { createRecorder, createPlayer } from './sources/loop.js?v=18';
-import { createVoice } from './outputs/voice.js?v=18';
-import { createKeys } from './sources/keys.js?v=18';
-import { createTuner, tuning } from './sources/tuner.js?v=18';
-import { createFaders } from './sources/faders.js?v=18';
-import { createDrive, drawDrive } from './controls/drive.js?v=18';
-import { createSynth, NOTES } from './outputs/synth.js?v=18';
-import { createRelay } from './outputs/relay.js?v=18';
+import { createRouter, newRoute } from './router.js?v=19';
+import { createTilt } from './sources/tilt.js?v=19';
+import { createMic } from './sources/mic.js?v=19';
+import { noteName } from './sources/pitch.js?v=19';
+import { createCamera } from './sources/camera.js?v=19';
+import { createGps } from './sources/gps.js?v=19';
+import { createRecorder, createPlayer } from './sources/loop.js?v=19';
+import { createVoice } from './outputs/voice.js?v=19';
+import { createKeys } from './sources/keys.js?v=19';
+import { createTuner, tuning } from './sources/tuner.js?v=19';
+import { createFaders } from './sources/faders.js?v=19';
+import { createDrive, drawDrive } from './controls/drive.js?v=19';
+import { createSynth, NOTES } from './outputs/synth.js?v=19';
+import { createRelay } from './outputs/relay.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
