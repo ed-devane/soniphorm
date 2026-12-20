@@ -6,7 +6,7 @@ import { createMic } from './sources/mic.js';
 import { noteName } from './sources/pitch.js';
 import { createCamera } from './sources/camera.js';
 import { createGps } from './sources/gps.js';
-import { ROOTS, SCALES, guessKeys, allowedNotes, snap, degreeNote } from './sources/key.js';
+import { ROOTS, SCALES, guessKeys, allowedNotes, snap, degreeNote } from './sources/key.js?v=1';
 import { createRecorder, createPlayer } from './sources/loop.js';
 import { createVoice } from './outputs/voice.js';
 import { createKeys } from './sources/keys.js';
