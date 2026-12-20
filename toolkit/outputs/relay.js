@@ -1,6 +1,6 @@
 // Sends values to other devices through a free public MQTT broker.
 
-import { NOTES } from './synth.js?v=5';
+import { NOTES } from './synth.js?v=6';
 
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const topicFor = (channel) => 'soniphorm/toolkit/' + channel;

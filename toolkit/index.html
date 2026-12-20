@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=15">
+    <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
     <header class="header">
@@ -69,8 +69,13 @@
                 <div class="stage"><video id="cam-video" playsinline muted></video><canvas id="cam-grid"></canvas></div>
                 <p class="row"><label>Camera <select id="cam-device" disabled><option value="">Tap Start</option></select></label></p>
                 <p class="row"><label>Across <select id="cam-cols"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label>Down <select id="cam-rows"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label><input type="checkbox" id="cam-mirror"> Mirror</label></p>
-                <label class="wide">Sensitivity <input type="range" id="cam-sense" min="0" max="1" step="0.01" value="0.7"></label>
-                <p class="hint">Tap a zone to switch it off.</p>
+                <p class="row"><label>Fire on <select id="cam-mode"><option value="movement">Movement</option><option value="colour">Colour</option><option value="finger">Fingertip</option></select></label></p>
+                <div id="cam-colour" hidden>
+                    <p class="row"><span class="swatch" id="cam-swatch"></span><span class="hint">Tap the picture to pick a colour.</span></p>
+                    <label class="wide">Tolerance <input type="range" id="cam-tolerance" min="0" max="1" step="0.01" value="0.35"></label>
+                </div>
+                <label class="wide" id="cam-sense-row">Sensitivity <input type="range" id="cam-sense" min="0" max="1" step="0.01" value="0.7"></label>
+                <p class="hint" id="cam-off-hint">Tap a zone to switch it off.</p>
                 <div id="camera-meters"></div>
                 </div>
                 <p class="status" id="camera-status" role="status"></p>
@@ -127,6 +132,6 @@
             </section>
         </div>
     </main>
-    <script type="module" src="app.js?v=5"></script>
+    <script type="module" src="app.js?v=6"></script>
 </body>
 </html>

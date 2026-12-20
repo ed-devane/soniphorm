@@ -1,4 +1,8 @@
-// Camera: a grid over the picture. A zone fires when something moves inside it.
+// Camera: a grid over the picture. A zone fires when something moves inside it,
+// when the picked colour is in it, or when a fingertip is in it.
+
+import { colourMatcher, zoneColour } from './colour.js?v=6';
+import { loadFingertips } from './hands.js?v=6';
 
 // Share of movement (0 to 1) in each zone between two greyscale frames.
 export function zoneMovement(before, after, width, height, cols, rows) {
@@ -32,6 +36,8 @@ export function createCamera(video, canvas) {
   const pen = small.getContext('2d', { willReadFrequently: true });
 
   let running = false;
+  let fingertips = null; // finds the fingers, once loaded
+  let tips = [];
 
   // The chosen camera, or the back one if none is chosen or it has gone.
   async function openStream() {
@@ -60,6 +66,19 @@ export function createCamera(video, canvas) {
     rows: 2,
     sensitivity: 0.7, // 0 to 1
     deviceId: '', // which camera; empty means the back one
+    mode: 'movement', // or 'colour' or 'finger'
+    colour: null, // [red, green, blue] picked from the picture
+    tolerance: 0.35, // 0 to 1: how far from that colour still counts
+    onStatus: () => {},
+    onColour: () => {},
+    setMode(mode) {
+      camera.mode = mode;
+      release();
+      last = null;
+      tips = [];
+      if (running) prepare();
+      draw();
+    },
     onOpen: () => {}, // told each time a camera opens
     // The cameras on this device. Their names are only given once one is allowed.
     async list() {
@@ -95,6 +114,7 @@ export function createCamera(video, canvas) {
       emit = send;
       running = true;
       await show();
+      prepare();
       let then = 0;
       const tick = (now) => {
         frame = requestAnimationFrame(tick);
@@ -115,27 +135,71 @@ export function createCamera(video, canvas) {
     },
   };
 
+  // Fetches the hand tracker the first time fingertips are wanted.
+  async function prepare() {
+    if (camera.mode !== 'finger' || fingertips) return camera.onStatus('');
+    camera.onStatus('Loading hand tracking...');
+    try {
+      fingertips = await loadFingertips();
+      camera.onStatus('');
+    } catch (error) {
+      camera.onStatus('Hand tracking did not load. Check the internet, then choose it again.');
+    }
+  }
+
+  function set(i, on) {
+    if (on === Boolean(active[i])) return;
+    active[i] = on;
+    emit('camera.zone' + (i + 1), on ? 1 : 0);
+  }
+
   function release() {
     active.forEach((on, i) => { if (on) emit?.('camera.zone' + (i + 1), 0); });
     active = [];
   }
 
-  function read() {
+  // The frame as it is shown, shrunk, so reading it is quick.
+  function grab() {
     pen.setTransform(camera.mirrored ? -1 : 1, 0, 0, 1, camera.mirrored ? W : 0, 0);
     pen.drawImage(video, 0, 0, W, H);
-    const pixels = pen.getImageData(0, 0, W, H).data;
+    return pen.getImageData(0, 0, W, H).data;
+  }
+
+  // A zone needs this much of itself to fire, and half as much to stay on.
+  function fill(amounts) {
+    const need = 0.01 + (1 - camera.sensitivity) * 0.3;
+    amounts.forEach((amount, i) => set(i, !off.has(i) && amount > (active[i] ? need * 0.5 : need)));
+  }
+
+  function read() {
+    if (camera.mode === 'finger') return point();
+    const pixels = grab();
+    if (camera.mode === 'colour') {
+      if (!camera.colour) return;
+      // Tapping picks the colour here, so no zone is switched off.
+      off.clear();
+      return fill(zoneColour(pixels, W, H, camera.cols, camera.rows, colourMatcher(camera.colour, camera.tolerance)));
+    }
     const grey = new Uint8Array(W * H);
     for (let i = 0; i < grey.length; i++) {
       grey[i] = (pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2]) / 3;
     }
-    if (last) {
-      const need = 0.01 + (1 - camera.sensitivity) * 0.3;
-      zoneMovement(last, grey, W, H, camera.cols, camera.rows).forEach((amount, i) => {
-        const on = !off.has(i) && amount > (active[i] ? need * 0.5 : need);
-        if (on !== Boolean(active[i])) { active[i] = on; emit('camera.zone' + (i + 1), on ? 1 : 0); }
-      });
-    }
+    if (last) fill(zoneMovement(last, grey, W, H, camera.cols, camera.rows));
     last = grey;
+  }
+
+  function point() {
+    if (!fingertips) return;
+    tips = fingertips(video).map((p) => ({ x: camera.mirrored ? 1 - p.x : p.x, y: p.y }));
+    for (let i = 0; i < camera.cols * camera.rows; i++) {
+      const col = i % camera.cols;
+      const row = Math.floor(i / camera.cols);
+      // A finger already in a zone has to go a little past the edge to leave it.
+      const slack = active[i] ? 0.12 : 0;
+      set(i, !off.has(i) && tips.some(({ x, y }) =>
+        x * camera.cols >= col - slack && x * camera.cols < col + 1 + slack &&
+        y * camera.rows >= row - slack && y * camera.rows < row + 1 + slack));
+    }
   }
 
   function draw() {
@@ -156,10 +220,34 @@ export function createCamera(video, canvas) {
       g.fillStyle = '#ffffff';
       g.fillText(String(i + 1), x + 10, y + 30);
     }
+    if (camera.mode !== 'finger' || !running) return;
+    for (const { x, y } of tips) {
+      g.beginPath();
+      g.arc(x * canvas.width, y * canvas.height, canvas.width / 40, 0, Math.PI * 2);
+      g.fillStyle = '#ffffff';
+      g.fill();
+      g.strokeStyle = '#111111';
+      g.stroke();
+    }
   }
 
   canvas.addEventListener('click', (e) => {
     const box = canvas.getBoundingClientRect();
+    if (camera.mode === 'colour') {
+      if (!running || !video.videoWidth) return;
+      // The average of a few pixels around the tap.
+      const pixels = grab();
+      const at = (v, size) => Math.min(size - 2, Math.max(1, Math.floor(v * size)));
+      const cx = at((e.clientX - box.left) / box.width, W);
+      const cy = at((e.clientY - box.top) / box.height, H);
+      const sum = [0, 0, 0];
+      for (let y = cy - 1; y <= cy + 1; y++) {
+        for (let x = cx - 1; x <= cx + 1; x++) sum.forEach((_, k) => { sum[k] += pixels[(y * W + x) * 4 + k]; });
+      }
+      camera.colour = sum.map((v) => Math.round(v / 9));
+      camera.onColour();
+      return;
+    }
     const col = Math.floor(((e.clientX - box.left) / box.width) * camera.cols);
     const row = Math.floor(((e.clientY - box.top) / box.height) * camera.rows);
     const zone = row * camera.cols + col;

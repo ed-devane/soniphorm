@@ -1,17 +1,17 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=5';
-import { createTilt } from './sources/tilt.js?v=5';
-import { createMic } from './sources/mic.js?v=5';
-import { noteName } from './sources/pitch.js?v=5';
-import { createCamera } from './sources/camera.js?v=5';
-import { createGps } from './sources/gps.js?v=5';
-import { createRecorder, createPlayer } from './sources/loop.js?v=5';
-import { createVoice } from './outputs/voice.js?v=5';
-import { createKeys } from './sources/keys.js?v=5';
-import { createTuner, tuning } from './sources/tuner.js?v=5';
-import { createSynth, NOTES } from './outputs/synth.js?v=5';
-import { createRelay } from './outputs/relay.js?v=5';
+import { createRouter, newRoute } from './router.js?v=6';
+import { createTilt } from './sources/tilt.js?v=6';
+import { createMic } from './sources/mic.js?v=6';
+import { noteName } from './sources/pitch.js?v=6';
+import { createCamera } from './sources/camera.js?v=6';
+import { createGps } from './sources/gps.js?v=6';
+import { createRecorder, createPlayer } from './sources/loop.js?v=6';
+import { createVoice } from './outputs/voice.js?v=6';
+import { createKeys } from './sources/keys.js?v=6';
+import { createTuner, tuning } from './sources/tuner.js?v=6';
+import { createSynth, NOTES } from './outputs/synth.js?v=6';
+import { createRelay } from './outputs/relay.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -93,7 +93,7 @@ function save() {
     localStorage.setItem(STORE, JSON.stringify(
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
         gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
-        a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, sound: soundOn, wave: $('wave').value,
+        a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance, sound: soundOn, wave: $('wave').value,
         take, filled: true }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
@@ -241,6 +241,22 @@ $('cam-device').addEventListener('change', async (e) => {
     $('camera-status').textContent = 'Could not open that camera: ' + error.message;
   }
 });
+function showMode() {
+  $('cam-mode').value = camera.mode;
+  $('cam-colour').hidden = camera.mode !== 'colour';
+  $('cam-sense-row').hidden = camera.mode === 'finger';
+  $('cam-off-hint').hidden = camera.mode === 'colour';
+  $('cam-tolerance').value = camera.tolerance;
+  $('cam-swatch').style.background = camera.colour ? `rgb(${camera.colour})` : '';
+}
+camera.onStatus = (text) => { $('camera-status').textContent = text; };
+camera.onColour = () => { showMode(); save(); };
+camera.colour = saved.colour ?? null;
+camera.tolerance = saved.tolerance ?? camera.tolerance;
+camera.setMode(saved.mode ?? 'movement');
+showMode();
+$('cam-mode').addEventListener('change', (e) => { camera.setMode(e.target.value); showMode(); save(); });
+$('cam-tolerance').addEventListener('input', (e) => { camera.tolerance = Number(e.target.value); save(); });
 const showGrid = () => { $('cam-cols').value = camera.cols; $('cam-rows').value = camera.rows; };
 showGrid();
 for (const id of ['cam-cols', 'cam-rows']) {
@@ -482,6 +498,7 @@ function keepPatches() {
 // A patch is the routes and how the inputs are set up.
 const snapshot = () => JSON.parse(JSON.stringify({
   routes: router.routes, cols: camera.cols, rows: camera.rows, sense: camera.sensitivity, mirror: camera.mirrored,
+  mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance,
   gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
 }));
 function load(patch) {
@@ -492,6 +509,10 @@ function load(patch) {
   camera.sensitivity = p.sense;
   $('cam-sense').value = p.sense;
   setMirror(Boolean(p.mirror));
+  camera.colour = p.colour ?? null;
+  camera.tolerance = p.tolerance ?? 0.35;
+  camera.setMode(p.mode ?? 'movement');
+  showMode();
   Object.assign(mic, { gate: p.gate, low: p.low, high: p.high });
   $('mic-gate').value = p.gate;
   mic.settle = p.settle ?? 80;
