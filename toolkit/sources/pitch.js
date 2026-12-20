@@ -6,7 +6,7 @@
 // Changed from the original: it takes the first strong repeat rather than the
 // very strongest, which avoids answers an octave or more too low.
 
-const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+export const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
 // Note numbers are MIDI numbers: 60 is middle C, 69 is A at 440 Hz.
 export const noteName = (midi) => NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);

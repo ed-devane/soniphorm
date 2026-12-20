@@ -1,6 +1,6 @@
 // A one octave piano keyboard, C to C. One note at a time.
 
-import { ROOTS } from './key.js?v=2';
+import { NAMES } from './pitch.js?v=3';
 
 // press(midi) when a key goes down or the finger slides to another, press(null)
 // when it lifts.
@@ -11,7 +11,7 @@ export function createKeys(box, press) {
   let white = 0;
   for (let step = 0; step <= 12; step++) {
     const key = document.createElement('button');
-    const black = ROOTS[step % 12].length > 1;
+    const black = NAMES[step % 12].length > 1;
     key.type = 'button';
     key.className = black ? 'key black' : 'key';
     key.dataset.step = step;
@@ -23,7 +23,7 @@ export function createKeys(box, press) {
 
   const base = () => 12 * (octave + 1); // MIDI number of the left-hand C
   function label() {
-    keys.forEach((key, step) => key.setAttribute('aria-label', ROOTS[step % 12] + (octave + (step === 12 ? 1 : 0))));
+    keys.forEach((key, step) => key.setAttribute('aria-label', NAMES[step % 12] + (octave + (step === 12 ? 1 : 0))));
   }
   label();
 

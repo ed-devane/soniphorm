@@ -1,18 +1,17 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=2';
-import { createTilt } from './sources/tilt.js?v=2';
-import { createMic } from './sources/mic.js?v=2';
-import { noteName } from './sources/pitch.js?v=2';
-import { createCamera } from './sources/camera.js?v=2';
-import { createGps } from './sources/gps.js?v=2';
-import { ROOTS, SCALES, guessKeys, allowedNotes, snap, degreeNote } from './sources/key.js?v=2';
-import { createRecorder, createPlayer } from './sources/loop.js?v=2';
-import { createVoice } from './outputs/voice.js?v=2';
-import { createKeys } from './sources/keys.js?v=2';
-import { createTuner, tuning } from './sources/tuner.js?v=2';
-import { createSynth } from './outputs/synth.js?v=2';
-import { createRelay } from './outputs/relay.js?v=2';
+import { createRouter, newRoute } from './router.js?v=3';
+import { createTilt } from './sources/tilt.js?v=3';
+import { createMic } from './sources/mic.js?v=3';
+import { noteName } from './sources/pitch.js?v=3';
+import { createCamera } from './sources/camera.js?v=3';
+import { createGps } from './sources/gps.js?v=3';
+import { createRecorder, createPlayer } from './sources/loop.js?v=3';
+import { createVoice } from './outputs/voice.js?v=3';
+import { createKeys } from './sources/keys.js?v=3';
+import { createTuner, tuning } from './sources/tuner.js?v=3';
+import { createSynth } from './outputs/synth.js?v=3';
+import { createRelay } from './outputs/relay.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -76,7 +75,7 @@ function save() {
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
         gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
         a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, sound: soundOn, wave: $('wave').value,
-        root: $('root').value, scale: $('scale').value, played, take }));
+        take }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
 
@@ -216,27 +215,12 @@ for (const id of ['cam-cols', 'cam-rows']) {
 }
 
 // ---- notes: key, snapping, loop and oscillator -------------------------------
-let played = saved.played ?? []; // note names heard in the last Learn take
 let take = saved.take ?? null; // the last Learn take, for the loop
 let recorder = null;
 
-for (const [i, name] of ROOTS.entries()) $('root').append(new Option(name, i));
-$('scale').append(new Option('Off', 'off'));
-for (const [id, s] of Object.entries(SCALES)) $('scale').append(new Option(s.label, id));
-$('scale').append(new Option('My own notes', 'played'));
-$('root').value = saved.root ?? 0;
-$('scale').value = saved.scale ?? 'off';
-
-const allowed = () => allowedNotes(Number($('root').value), $('scale').value, played);
-const snapped = (note) => snap(note, allowed());
-relay.snap = snapped;
-// Zones and triggers play notes that belong to the scale.
-relay.noteFor = synth.noteFor = (i) => degreeNote(i, Number($('root').value), allowed());
-
 // Every note, live or from the loop, goes through here.
 let position = null; // where the last note sat in the range, 0 to 1
-function sendNote(raw) {
-  const note = raw === null ? null : snapped(raw);
+function sendNote(note) {
   if (note !== null) {
     const span = mic.high - mic.low;
     // The bottom of the range is 0, the top is 1. It stays put in silence.
@@ -244,8 +228,7 @@ function sendNote(raw) {
   }
   if (position !== null) emit('mic.note', position, note ?? 0);
   voice.play(player.playing ? note : null); // only the loop is heard here
-  const name = note === null ? 'No note' : `${player.playing ? 'Loop' : 'Hearing'} ${noteName(note)} (${note})`;
-  $('mic-status').textContent = note !== null && note !== raw ? `${name}, snapped from ${noteName(raw)}` : name;
+  $('mic-status').textContent = note === null ? 'No note' : `${player.playing ? 'Loop' : 'Hearing'} ${noteName(note)} (${note})`;
 }
 const player = createPlayer(sendNote);
 mic.onNote = (note) => {
@@ -258,37 +241,21 @@ function showLoop() {
   $('play-loop').disabled = !take;
   $('play-loop').textContent = player.playing ? 'Stop loop' : 'Play loop';
 }
-function choose(root, scale) {
-  $('root').value = root;
-  $('scale').value = scale;
-  save();
-}
 $('learn').addEventListener('click', () => {
   if (!recorder) {
     player.stop();
     showLoop();
     recorder = createRecorder();
     $('learn').textContent = 'Stop learning';
-    $('guesses').textContent = 'Listening...';
+    $('learn-status').textContent = 'Listening...';
     return;
   }
   const result = recorder.finish();
   recorder = null;
   $('learn').textContent = 'Learn';
-  $('guesses').textContent = '';
-  if (!result) { $('guesses').textContent = 'No notes came in. Start the microphone or play the keyboard.'; return; }
+  $('learn-status').textContent = result ? '' : 'No notes came in. Start the microphone or play the keyboard.';
+  if (!result) return;
   take = { events: result.events, length: result.length };
-  played = result.heard.flatMap((time, i) => (time ? [i] : []));
-  const guesses = guessKeys(result.heard).slice(0, 3);
-  $('guesses').append('Sounds like');
-  for (const key of guesses) {
-    const button = document.createElement('button');
-    button.className = 'plain';
-    button.textContent = `${ROOTS[key.root]} ${key.scale}`;
-    button.addEventListener('click', () => choose(key.root, key.scale));
-    $('guesses').append(button);
-  }
-  choose(guesses[0].root, guesses[0].scale);
   showLoop();
 });
 $('play-loop').addEventListener('click', () => {
@@ -300,9 +267,6 @@ $('play-loop').addEventListener('click', () => {
   }
   showLoop();
 });
-for (const id of ['root', 'scale']) {
-  $(id).addEventListener('change', save);
-}
 showLoop();
 
 // ---- keyboard ---------------------------------------------------------------
@@ -481,7 +445,6 @@ function keepPatches() {
 const snapshot = () => JSON.parse(JSON.stringify({
   routes: router.routes, cols: camera.cols, rows: camera.rows, sense: camera.sensitivity, mirror: camera.mirrored,
   gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
-  root: $('root').value, scale: $('scale').value, played,
 }));
 function load(patch) {
   const p = JSON.parse(JSON.stringify(patch));
@@ -499,9 +462,6 @@ function load(patch) {
   gps.resize(p.size);
   $('gps-size').value = p.size;
   showSize();
-  played = p.played;
-  $('root').value = p.root;
-  $('scale').value = p.scale;
   changePatch(upToDate(p.routes));
 }
 $('patches').addEventListener('change', () => {

@@ -24,7 +24,6 @@ export function createRelay() {
   const waiting = new Map(); // readings not yet sent, at most 20 sends a second
   let timer = null;
   const held = new Set(); // MIDI notes still on
-  const sounding = new Map(); // note targets: the note each one started
   const following = new Map(); // "follow" target: the note each input is holding
 
   function flush() {
@@ -53,30 +52,26 @@ export function createRelay() {
   const relay = {
     id: 'relay',
     name: 'Send',
-    snap: (note) => note, // the chosen scale, set by the page
-    noteFor: (i) => NOTES[i],
     targets: [
       { id: 'relay.follow', label: 'MIDI: follow the note', kind: 'value' },
       ...NAMES.map((n) => ({ id: 'relay.value' + n, label: 'Send value ' + n, kind: 'value' })),
       ...NAMES.map((n) => ({ id: 'relay.trigger' + n, label: 'Send trigger ' + n, kind: 'trigger' })),
       ...CCS.map((n) => ({ id: 'relay.cc' + n, label: 'MIDI controller ' + n, kind: 'value' })),
-      ...NOTES.map((n, i) => ({ id: 'relay.note' + n, label: 'MIDI note ' + (i + 1), kind: 'trigger' })),
+      ...NOTES.map((n) => ({ id: 'relay.note' + n, label: 'MIDI note ' + n, kind: 'trigger' })),
     ],
     set(target, value, from, exact) {
       if (!client?.connected) return;
       const name = target.slice('relay.'.length);
       if (name === 'follow') {
         const note = exact ?? Math.round(value * 127);
-        return follow(from, note && from !== 'keys.note' ? relay.snap(note) : note); // keys play as pressed
+        return follow(from, note);
       }
       let message = { name, value: Math.round(value * 1000) / 1000 };
       if (name.startsWith('cc')) message = { midi: [0xb0, Number(name.slice(2)), Math.round(value * 127)] };
       if (name.startsWith('note')) {
-        const note = value ? relay.noteFor(NOTES.indexOf(Number(name.slice(4)))) : sounding.get(name);
-        if (note === undefined) return;
+        const note = Number(name.slice(4));
         message = { midi: value ? [0x90, note, 100] : [0x80, note, 0] };
-        if (value) { held.add(note); sounding.set(name, note); }
-        else { held.delete(note); sounding.delete(name); }
+        if (value) held.add(note); else held.delete(note);
       }
       // Values only need the latest reading; triggers and notes keep every on and off.
       const every = name.startsWith('trigger') || name.startsWith('note');
@@ -100,7 +95,6 @@ export function createRelay() {
       }
       held.clear();
       following.clear();
-      sounding.clear();
       waiting.clear();
       client?.end(!client.connected); // let the note-offs go out first
       client = null;
