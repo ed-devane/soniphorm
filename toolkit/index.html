@@ -8,14 +8,24 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=25">
+    <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
     <header class="bar">
         <a href="../index.html" aria-label="Soniphorm home"><img src="../images/soniphormLogo.png" alt="Soniphorm"></a>
         <span>Toolkit</span>
-        <div class="sound"><button class="btn-secondary" id="sound">Sound on</button>
-            <select id="wave" aria-label="Sound"><option value="triangle">Soft</option><option value="sine">Pure</option><option value="square">Hollow</option><option value="sawtooth">Bright</option></select></div>
+        <div class="sound"><button class="btn-secondary" id="sound">Sound on</button></div>
+        <div class="menu-wrap">
+            <button class="btn-secondary" id="menu-btn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/></svg></button>
+            <div class="menu" id="menu" hidden>
+                <h4>Sound</h4>
+                <p class="row"><select id="wave" aria-label="Sound"><option value="triangle">Soft</option><option value="sine">Pure</option><option value="square">Hollow</option><option value="sawtooth">Bright</option></select></p>
+                <h4>Patches</h4>
+                <p class="row"><select id="patches" aria-label="Saved patches"></select> <button class="plain" id="patch-delete">Delete</button></p>
+                <p class="row"><input type="text" id="patch-name" placeholder="Patch name" aria-label="Patch name"> <button class="btn-secondary" id="patch-save">Save patch</button></p>
+                <p class="status" id="patch-status" role="status"></p>
+            </div>
+        </div>
     </header>
 
     <main class="toolkit">
@@ -120,8 +130,6 @@
         <div id="patch" hidden>
         <h3>Patch</h3>
         <div id="routes"></div>
-        <p class="row"><select id="patches" aria-label="Saved patches"></select> <button class="plain" id="patch-delete">Delete</button></p>
-        <p class="row"><input type="text" id="patch-name" placeholder="Patch name" aria-label="Patch name"> <button class="btn-secondary" id="patch-save">Save patch</button></p>
         <p class="row"><button class="btn-secondary" id="add-route">Add route</button> <button class="plain" id="reset">Reset patch</button></p>
         </div>
 
@@ -141,6 +149,6 @@
             </section>
         </div>
     </main>
-    <script type="module" src="app.js?v=17"></script>
+    <script type="module" src="app.js?v=18"></script>
 </body>
 </html>

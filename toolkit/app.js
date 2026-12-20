@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=17';
-import { createTilt } from './sources/tilt.js?v=17';
-import { createMic } from './sources/mic.js?v=17';
-import { noteName } from './sources/pitch.js?v=17';
-import { createCamera } from './sources/camera.js?v=17';
-import { createGps } from './sources/gps.js?v=17';
-import { createRecorder, createPlayer } from './sources/loop.js?v=17';
-import { createVoice } from './outputs/voice.js?v=17';
-import { createKeys } from './sources/keys.js?v=17';
-import { createTuner, tuning } from './sources/tuner.js?v=17';
-import { createFaders } from './sources/faders.js?v=17';
-import { createDrive, drawDrive } from './controls/drive.js?v=17';
-import { createSynth, NOTES } from './outputs/synth.js?v=17';
-import { createRelay } from './outputs/relay.js?v=17';
+import { createRouter, newRoute } from './router.js?v=18';
+import { createTilt } from './sources/tilt.js?v=18';
+import { createMic } from './sources/mic.js?v=18';
+import { noteName } from './sources/pitch.js?v=18';
+import { createCamera } from './sources/camera.js?v=18';
+import { createGps } from './sources/gps.js?v=18';
+import { createRecorder, createPlayer } from './sources/loop.js?v=18';
+import { createVoice } from './outputs/voice.js?v=18';
+import { createKeys } from './sources/keys.js?v=18';
+import { createTuner, tuning } from './sources/tuner.js?v=18';
+import { createFaders } from './sources/faders.js?v=18';
+import { createDrive, drawDrive } from './controls/drive.js?v=18';
+import { createSynth, NOTES } from './outputs/synth.js?v=18';
+import { createRelay } from './outputs/relay.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -618,6 +618,15 @@ $('reset').addEventListener('click', () => {
   changePatch([]);
 });
 
+// ---- menu -------------------------------------------------------------------
+function showMenu(yes) {
+  $('menu').hidden = !yes;
+  $('menu-btn').setAttribute('aria-expanded', yes);
+}
+$('menu-btn').addEventListener('click', () => showMenu($('menu').hidden));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu-wrap')) showMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') showMenu(false); });
+
 // ---- saved patches ----------------------------------------------------------
 const PATCHES = 'soniphorm-toolkit-patches';
 let patches = {};
@@ -670,6 +679,7 @@ $('patches').addEventListener('change', () => {
   if (!name) return;
   $('patch-name').value = name;
   load(patches[name]);
+  $('patch-status').textContent = 'Loaded "' + name + '".';
 });
 $('patch-save').addEventListener('click', () => {
   const name = $('patch-name').value.trim();
@@ -677,8 +687,10 @@ $('patch-save').addEventListener('click', () => {
   patches[name] = snapshot();
   keepPatches();
   showPatches(name);
+  $('patch-status').textContent = 'Saved "' + name + '".';
 });
 $('patch-delete').addEventListener('click', () => {
+  $('patch-status').textContent = 'Deleted "' + $('patches').value + '".';
   delete patches[$('patches').value];
   keepPatches();
   $('patch-name').value = '';

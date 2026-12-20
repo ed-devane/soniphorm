@@ -28,6 +28,13 @@
 /* Sound sits in the top right. More controls up there would go in a menu. */
 .sound { display: flex; gap: 0.4rem; margin-left: auto; align-items: center; }
 .bar .sound button, .bar .sound select { white-space: nowrap; padding: 0.35rem 0.6rem; font-size: 0.75rem; }
+.bar .menu-wrap { position: relative; }
+.bar #menu-btn { display: flex; align-items: center; padding: 0.35rem 0.5rem; }
+.menu { position: absolute; right: 0; top: calc(100% + 0.5rem); width: min(20rem, 88vw); background: #ffffff; border: 1px solid #111111; padding: 0.4rem 0.9rem 0.8rem; z-index: 20; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
+.menu h4 { margin-top: 0.8rem; }
+.menu .row { margin: 0.4rem 0; }
+.menu input[type="text"] { flex: 1; min-width: 0; max-width: none; }
+.menu select { max-width: 100%; }
 @media (max-width: 560px) {
   .bar span { display: none; }
   .bar { gap: 0.5rem; padding: 0.6rem 0.75rem; }
