@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=23';
-import { createTilt } from './sources/tilt.js?v=23';
-import { createMic } from './sources/mic.js?v=23';
-import { noteName } from './sources/pitch.js?v=23';
-import { createCamera } from './sources/camera.js?v=23';
-import { createGps } from './sources/gps.js?v=23';
-import { createRecorder, createPlayer } from './sources/loop.js?v=23';
-import { createVoice } from './outputs/voice.js?v=23';
-import { createKeys } from './sources/keys.js?v=23';
-import { createTuner, tuning } from './sources/tuner.js?v=23';
-import { createFaders } from './sources/faders.js?v=23';
-import { createDrive, drawDrive } from './controls/drive.js?v=23';
-import { createSynth, NOTES } from './outputs/synth.js?v=23';
-import { createRelay } from './outputs/relay.js?v=23';
+import { createRouter, newRoute } from './router.js?v=24';
+import { createTilt } from './sources/tilt.js?v=24';
+import { createMic } from './sources/mic.js?v=24';
+import { noteName } from './sources/pitch.js?v=24';
+import { createCamera } from './sources/camera.js?v=24';
+import { createGps } from './sources/gps.js?v=24';
+import { createRecorder, createPlayer } from './sources/loop.js?v=24';
+import { createVoice } from './outputs/voice.js?v=24';
+import { createKeys } from './sources/keys.js?v=24';
+import { createTuner, tuning } from './sources/tuner.js?v=24';
+import { createFaders } from './sources/faders.js?v=24';
+import { createDrive, drawDrive } from './controls/drive.js?v=24';
+import { createSynth, NOTES } from './outputs/synth.js?v=24';
+import { createRelay } from './outputs/relay.js?v=24';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -166,6 +166,7 @@ function emit(id, value, note) {
 
 function showMeters(source) {
   const box = $(source.id + '-meters');
+  if (!box) return;
   box.textContent = '';
   for (const signal of source.meters ?? source.signals) {
     const row = document.createElement('div');

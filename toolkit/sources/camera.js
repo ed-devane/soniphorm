@@ -1,8 +1,8 @@
 // Camera: a grid over the picture. A zone fires when something moves inside it,
 // when the picked colour is in it, or when a fingertip is in it.
 
-import { colourMatcher, zoneColour } from './colour.js?v=23';
-import { loadFingertips } from './hands.js?v=23';
+import { colourMatcher, zoneColour } from './colour.js?v=24';
+import { loadFingertips } from './hands.js?v=24';
 
 // Share of movement (0 to 1) in each zone between two greyscale frames.
 export function zoneMovement(before, after, width, height, cols, rows) {
@@ -237,12 +237,18 @@ export function createCamera(video, canvas) {
     for (let i = 0; i < camera.cols * camera.rows; i++) {
       const x = (i % camera.cols) * w;
       const y = Math.floor(i / camera.cols) * h;
+      const amount = levels[i] ?? 0;
       if (off.has(i)) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x, y, w, h); }
-      else if (active[i]) { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(x, y, w, h); }
+      else if (amount > 0) { g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x, y + h * (1 - amount), w, h * amount); } // the zone's amount, filling up from the bottom
       g.strokeStyle = '#ffffff';
       g.strokeRect(x, y, w, h);
       g.fillStyle = '#ffffff';
       g.fillText(String(i + 1), x + 10, y + 30);
+      if (amount > 0 && !off.has(i)) {
+        g.font = '18px monospace';
+        g.fillText(String(Math.round(amount * 100)), x + 10, y + h - 10);
+        g.font = '24px monospace';
+      }
     }
     if (camera.mode !== 'finger' || !running) return;
     for (const { x, y } of tips) {
