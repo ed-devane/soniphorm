@@ -1,7 +1,5 @@
 // Sends values to other devices through a free public MQTT broker.
 
-import { NOTES } from './synth.js?v=8';
-
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const topicFor = (channel) => 'soniphorm/toolkit/' + channel;
 const NAMES = ['A', 'B', 'C', 'D'];
@@ -91,11 +89,12 @@ export function createRelay() {
       ...NAMES.map((n) => ({ id: 'relay.value' + n, label: 'Send value ' + n, kind: 'value' })),
       ...NAMES.map((n) => ({ id: 'relay.trigger' + n, label: 'Send trigger ' + n, kind: 'trigger' })),
       ...CCS.map((n) => ({ id: 'relay.cc' + n, label: 'MIDI controller ' + n, kind: 'value' })),
-      ...NOTES.map((n) => ({ id: 'relay.note' + n, label: 'MIDI note ' + n, kind: 'trigger' })),
+      { id: 'relay.note', label: 'MIDI note', kind: 'trigger' }, // which note is set on each route
     ],
-    set(target, value, from, exact) {
+    set(target, value, from, exact, route) {
       if (!live()) return;
-      const name = target.slice('relay.'.length);
+      let name = target.slice('relay.'.length);
+      if (name === 'note') name += route?.note ?? 60;
       if (name === 'follow') {
         const note = exact ?? Math.round(value * 127);
         return follow(from, note);
@@ -112,7 +111,7 @@ export function createRelay() {
       waiting.set(name, [...(every ? waiting.get(name) ?? [] : []), message]);
     },
     rest(from) { if (live()) follow(from, 0); }, // let go of one input's note
-    release() { if (live()) for (const from of [...following.keys()]) follow(from, 0); },
+    release() { if (live()) endNotes(); }, // lets go of every note
     async connect(channel, onState) {
       await loadMqtt();
       closeInternet();

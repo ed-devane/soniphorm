@@ -1,6 +1,6 @@
 // Instrument tuner: the nearest note and how far off it is.
 
-import { detectPitch, noteName } from './pitch.js?v=8';
+import { detectPitch, noteName } from './pitch.js?v=9';
 
 // a4: the frequency A above middle C is tuned to.
 export function tuning(hz, a4 = 440) {

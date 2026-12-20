@@ -1,17 +1,17 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=8';
-import { createTilt } from './sources/tilt.js?v=8';
-import { createMic } from './sources/mic.js?v=8';
-import { noteName } from './sources/pitch.js?v=8';
-import { createCamera } from './sources/camera.js?v=8';
-import { createGps } from './sources/gps.js?v=8';
-import { createRecorder, createPlayer } from './sources/loop.js?v=8';
-import { createVoice } from './outputs/voice.js?v=8';
-import { createKeys } from './sources/keys.js?v=8';
-import { createTuner, tuning } from './sources/tuner.js?v=8';
-import { createSynth, NOTES } from './outputs/synth.js?v=8';
-import { createRelay } from './outputs/relay.js?v=8';
+import { createRouter, newRoute } from './router.js?v=9';
+import { createTilt } from './sources/tilt.js?v=9';
+import { createMic } from './sources/mic.js?v=9';
+import { noteName } from './sources/pitch.js?v=9';
+import { createCamera } from './sources/camera.js?v=9';
+import { createGps } from './sources/gps.js?v=9';
+import { createRecorder, createPlayer } from './sources/loop.js?v=9';
+import { createVoice } from './outputs/voice.js?v=9';
+import { createKeys } from './sources/keys.js?v=9';
+import { createTuner, tuning } from './sources/tuner.js?v=9';
+import { createSynth, NOTES } from './outputs/synth.js?v=9';
+import { createRelay } from './outputs/relay.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -53,7 +53,7 @@ const voice = createVoice(getContext, getOutput);
 const outputs = [synth, relay];
 
 const targetById = new Map(outputs.flatMap((o) => o.targets.map((t) => [t.id, { ...t, output: o }])));
-const router = createRouter((id) => targetById.get(id)?.kind, (id, v, from, note) => targetById.get(id).output.set(id, v, from, note));
+const router = createRouter((id) => targetById.get(id)?.kind, (id, v, from, note, route) => targetById.get(id).output.set(id, v, from, note, route));
 
 const route = (from, to, extra = {}) => ({ ...newRoute(from, to), ...extra });
 const defaults = () => [
@@ -66,14 +66,14 @@ const defaults = () => [
 // outputs the other zones already play: the phone, MIDI, or both.
 function fillZones(routes) {
   const notes = routes.filter((r) => r.from.startsWith('camera.zone'));
-  const midi = notes.some((r) => r.to.startsWith('relay.note'));
+  const midi = notes.some((r) => r.to === 'relay.note');
   const sound = !midi || notes.some((r) => r.to.startsWith('synth.note'));
   const added = [];
   for (const { id } of camera.signals) {
     if (notes.some((r) => r.from === id)) continue;
     const i = Number(id.slice('camera.zone'.length)) - 1;
     if (sound) added.push(route(id, 'synth.note' + (i + 1)));
-    if (midi) added.push(route(id, 'relay.note' + NOTES[i]));
+    if (midi) added.push(route(id, 'relay.note', { note: NOTES[i] }));
   }
   return [...routes, ...added];
 }
@@ -83,7 +83,12 @@ const offGrid = (r) => r.from.startsWith('camera.zone') && !camera.signals.some(
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* start fresh */ }
 // Older patches had the mic's note twice.
-const upToDate = (routes) => routes.map((r) => (r.from === 'mic.pitch' ? { ...r, from: 'mic.note' } : r));
+const upToDate = (routes) => routes.map((r) => {
+  if (r.from === 'mic.pitch') r = { ...r, from: 'mic.note' };
+  // Each MIDI note used to be a target of its own.
+  const old = /^relay\.note(\d+)$/.exec(r.to);
+  return old ? { ...r, to: 'relay.note', note: Number(old[1]) } : r;
+});
 router.setRoutes(upToDate(saved.routes ?? defaults()));
 camera.setGrid(saved.cols ?? 2, saved.rows ?? 2);
 if (!saved.filled) router.setRoutes(fillZones(router.routes)); // grids set up before zones filled themselves
@@ -463,6 +468,24 @@ function drawPatch() {
     } else {
       more.append(slider(r, 'min', 'Low'), slider(r, 'max', 'High'), slider(r, 'smooth', 'Smoothing'));
     }
+    // A MIDI note says which note it plays right on the row.
+    let notePick = null;
+    if (r.to === 'relay.note') {
+      const pick = document.createElement('label');
+      pick.className = 'note-pick';
+      pick.innerHTML = 'Note <input type="number" min="0" max="127" step="1"> <span></span>';
+      const box = pick.querySelector('input');
+      const name = pick.querySelector('span');
+      box.value = r.note ?? 60;
+      name.textContent = noteName(Number(box.value));
+      box.addEventListener('input', () => { name.textContent = noteName(Math.min(127, Math.max(0, Number(box.value) || 0))); });
+      // On change, not on each key press, so a held note is ended once.
+      box.addEventListener('change', () => {
+        r.note = Math.min(127, Math.max(0, Math.round(Number(box.value)) || 0));
+        changePatch(router.routes);
+      });
+      notePick = pick;
+    }
     const invert = document.createElement('label');
     invert.innerHTML = '<input type="checkbox"> Invert';
     invert.firstChild.checked = r.invert;
@@ -473,7 +496,9 @@ function drawPatch() {
     when.textContent = 'When';
     const then = document.createElement('span');
     then.textContent = 'do';
-    row.append(when, from, then, to, remove, more);
+    row.append(when, from, then, to, remove);
+    if (notePick) row.append(notePick);
+    row.append(more);
     list.append(row);
   });
 }

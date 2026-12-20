@@ -8,18 +8,17 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=17">
+    <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
     <header class="bar">
         <a href="../index.html" aria-label="Soniphorm home"><img src="../images/soniphormLogo.png" alt="Soniphorm"></a>
         <span>Toolkit</span>
+        <div class="sound"><button class="btn-secondary" id="sound">Sound on</button>
+            <select id="wave" aria-label="Sound"><option value="triangle">Soft</option><option value="sine">Pure</option><option value="square">Hollow</option><option value="sawtooth">Bright</option></select></div>
     </header>
 
     <main class="toolkit">
-        <div class="sound"><button class="btn-secondary" id="sound">Sound on</button>
-            <select id="wave" aria-label="Sound"><option value="triangle">Soft</option><option value="sine">Pure</option><option value="square">Hollow</option><option value="sawtooth">Bright</option></select></div>
-
         <h3>Inputs</h3>
         <div class="cards column">
             <section class="card">
@@ -123,6 +122,6 @@
             </section>
         </div>
     </main>
-    <script type="module" src="app.js?v=8"></script>
+    <script type="module" src="app.js?v=9"></script>
 </body>
 </html>
