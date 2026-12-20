@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=13';
-import { createTilt } from './sources/tilt.js?v=13';
-import { createMic } from './sources/mic.js?v=13';
-import { noteName } from './sources/pitch.js?v=13';
-import { createCamera } from './sources/camera.js?v=13';
-import { createGps } from './sources/gps.js?v=13';
-import { createRecorder, createPlayer } from './sources/loop.js?v=13';
-import { createVoice } from './outputs/voice.js?v=13';
-import { createKeys } from './sources/keys.js?v=13';
-import { createTuner, tuning } from './sources/tuner.js?v=13';
-import { createFaders } from './sources/faders.js?v=13';
-import { createDrive, drawDrive } from './controls/drive.js?v=13';
-import { createSynth, NOTES } from './outputs/synth.js?v=13';
-import { createRelay } from './outputs/relay.js?v=13';
+import { createRouter, newRoute } from './router.js?v=14';
+import { createTilt } from './sources/tilt.js?v=14';
+import { createMic } from './sources/mic.js?v=14';
+import { noteName } from './sources/pitch.js?v=14';
+import { createCamera } from './sources/camera.js?v=14';
+import { createGps } from './sources/gps.js?v=14';
+import { createRecorder, createPlayer } from './sources/loop.js?v=14';
+import { createVoice } from './outputs/voice.js?v=14';
+import { createKeys } from './sources/keys.js?v=14';
+import { createTuner, tuning } from './sources/tuner.js?v=14';
+import { createFaders } from './sources/faders.js?v=14';
+import { createDrive, drawDrive } from './controls/drive.js?v=14';
+import { createSynth, NOTES } from './outputs/synth.js?v=14';
+import { createRelay } from './outputs/relay.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -233,7 +233,9 @@ const marks = new Map();
 for (let note = Number(ends[0].min); note <= Number(ends[0].max); note++) {
   const at = (note - ends[0].min) / (ends[0].max - ends[0].min);
   const cell = document.createElement('span');
-  cell.className = note % 12 === 0 ? 'cell octave' : 'cell';
+  // Drawn like a keyboard underneath: black keys are shorter, and C and F start a new run of white keys.
+  const pc = note % 12;
+  cell.className = 'cell' + ([1, 3, 6, 8, 10].includes(pc) ? ' black' : '') + (pc === 0 ? ' octave' : pc === 5 ? ' split' : '');
   cell.style.setProperty('--at', at);
   const mark = document.createElement('i');
   cell.append(mark);

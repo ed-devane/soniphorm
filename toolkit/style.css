@@ -61,9 +61,12 @@
 /* Note heard: same scale as the handles below. The mark's height is its loudness. */
 .heard { position: relative; height: 76px; margin-top: 0.4rem; background: var(--grey-2); overflow: hidden; }
 /* A cell for each note, with a faint line between them and a stronger one at each C. */
-.heard .cell { position: absolute; top: 14px; bottom: 0; width: calc((100% - 22px) / 72); transform: translateX(-50%); left: calc(11px + (100% - 22px) * var(--at)); box-shadow: inset -1px 0 0 rgba(17, 17, 17, 0.07); }
-.heard .cell.octave { box-shadow: inset 1px 0 0 rgba(17, 17, 17, 0.22); }
-.heard .cell i { position: absolute; bottom: 0; left: 1px; right: 1px; height: 0; background: #111111; transition: height 0.08s linear; }
+/* A keyboard underlay: light white keys, with the black keys as shorter, darker columns. */
+.heard .cell { position: absolute; top: 14px; bottom: 0; width: calc((100% - 22px) / 72); transform: translateX(-50%); left: calc(11px + (100% - 22px) * var(--at)); background: rgba(255, 255, 255, 0.55); box-shadow: inset -1px 0 0 rgba(17, 17, 17, 0.07); }
+.heard .cell.black::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 62%; background: rgba(17, 17, 17, 0.2); }
+.heard .cell.octave { box-shadow: inset 1px 0 0 rgba(17, 17, 17, 0.3); }
+.heard .cell.split { box-shadow: inset 1px 0 0 rgba(17, 17, 17, 0.12); }
+.heard .cell i { z-index: 1; position: absolute; bottom: 0; left: 1px; right: 1px; height: 0; background: #111111; transition: height 0.08s linear; }
 .heard b { position: absolute; top: 2px; transform: translateX(-50%); left: calc(11px + (100% - 22px) * var(--at)); font: 400 9px var(--mono); color: var(--text-muted); letter-spacing: 0.04em; }
 /* What lies outside the chosen range is washed out. */
 .heard::before, .heard::after { content: ""; position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.6); pointer-events: none; z-index: 1; }

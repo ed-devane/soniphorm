@@ -1,7 +1,7 @@
 // Microphone: level, gate (on while loud enough) and note. A note is only
 // reported while the gate is open and it falls inside the chosen range.
 
-import { detectPitch, createNoteTracker } from './pitch.js?v=13';
+import { detectPitch, createNoteTracker } from './pitch.js?v=14';
 
 export function createMic(getContext) {
   let stream = null;
