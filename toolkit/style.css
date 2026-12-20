@@ -1,0 +1,72 @@
+/* Toolkit only. Colours, type and header come from the main site styles. */
+.toolkit { max-width: 960px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+.toolkit h1 { margin-bottom: 0.25rem; }
+.toolkit h2 { font-size: 1.15rem; margin: 0; }
+.toolkit h3 { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; margin: 2.5rem 0 0.75rem; }
+.lede, .hint, .status { color: var(--text-muted); font-size: 0.85rem; }
+.status:empty { display: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; align-items: start; }
+.card { border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.cards.column { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.toolkit h4 { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; margin: 0.6rem 0 0; }
+.toolkit button.fold { background: none; border: 0; padding: 0.4rem 0; font-size: inherit; font-weight: inherit; color: inherit; text-align: left; }
+.fold::before { content: "\25B8"; display: inline-block; width: 1.2rem; }
+.fold[aria-expanded="true"]::before { content: "\25BE"; }
+.body { display: flex; flex-direction: column; gap: 0.6rem; }
+/* Closed, not removed, so the camera picture keeps being read. */
+.body.closed { height: 0; overflow: hidden; visibility: hidden; margin-top: -0.6rem; }
+.body p { margin: 0; }
+.toolkit button:disabled { opacity: 0.4; cursor: default; }
+.piano { position: relative; display: flex; height: 140px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.toolkit .piano .key { flex: 1; min-width: 0; padding: 0; background: #ffffff; border: 1px solid #111111; margin-right: -1px; display: flex; align-items: flex-end; justify-content: center; }
+.toolkit .piano .key.black { position: absolute; top: 0; width: 8%; height: 62%; background: #111111; margin: 0; z-index: 1; }
+.toolkit .piano .key.down { background: #888888; }
+.sound { display: flex; gap: 0.6rem; margin-top: 1rem; }
+.toolkit .row input[type="text"] { max-width: 14rem; }
+.octave { display: flex; justify-content: center; align-items: center; gap: 1rem; font-family: var(--mono); font-size: 0.75rem; }
+.tuner { text-align: center; }
+.tuner-note { font-size: 3rem; line-height: 1.2; }
+.tuner-scale { position: relative; height: 28px; background: var(--grey-2); }
+.tuner-scale::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-muted); }
+.tuner-scale i { position: absolute; top: 0; bottom: 0; left: 50%; width: 6px; margin-left: -3px; background: #111111; visibility: hidden; transition: left 0.1s linear; }
+.tuner.in-tune .tuner-scale { background: #111111; }
+.tuner.in-tune .tuner-scale i { background: #ffffff; }
+.tuner-ends { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.7rem; color: var(--text-muted); }
+.toolkit input[type="number"] { font: inherit; font-size: 1rem; width: 5rem; padding: 0.3rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.toolkit button { cursor: pointer; font-family: inherit; }
+.toolkit button.plain { background: none; border: 0; color: var(--text-muted); font-size: 0.85rem; padding: 0.4rem 0.6rem; text-decoration: underline; }
+.meter { display: grid; grid-template-columns: 5.5rem 1fr; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: 0.7rem; margin: 0.25rem 0; }
+.meter b { display: block; height: 6px; background: var(--grey-2); }
+.meter i { display: block; height: 100%; width: 0; background: #111111; }
+.toolkit select, .toolkit input[type="text"] { font: inherit; font-size: 1rem; background: #ffffff; color: #111111; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.4rem; min-width: 0; }
+.toolkit input[type="range"], .toolkit input[type="checkbox"] { accent-color: #111111; }
+.wide { display: block; font-size: 0.8rem; }
+.wide input { display: block; width: 100%; }
+/* Two sliders laid on top of each other: only the handles take the pointer. */
+.range2 { position: relative; height: 32px; }
+/* Note heard: same scale as the handles below. The mark's height is its loudness. */
+.heard { position: relative; height: 32px; margin-top: 0.4rem; background: var(--grey-2); }
+.heard i { position: absolute; bottom: 0; height: 0; width: 4px; margin-left: -2px; background: #111111; left: calc(11px + (100% - 22px) * var(--at)); transition: height 0.08s linear; }
+.range2::before { content: ""; position: absolute; left: 0; right: 0; top: 14px; height: 4px; background: var(--grey-2); }
+.range2::after { content: ""; position: absolute; top: 14px; height: 4px; background: #111111; left: calc(11px + (100% - 22px) * var(--from, 0)); right: calc(11px + (100% - 22px) * (1 - var(--to, 1))); }
+.toolkit .range2 input { position: absolute; inset: 0; width: 100%; height: 32px; margin: 0; padding: 0; background: none; border: 0; -webkit-appearance: none; appearance: none; pointer-events: none; z-index: 1; }
+.range2 input::-webkit-slider-runnable-track { height: 32px; background: none; }
+.range2 input::-moz-range-track { background: none; }
+.range2 input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: 5px; border-radius: 50%; border: 3px solid #ffffff; background: #111111; box-shadow: 0 0 0 1px #111111; pointer-events: auto; cursor: grab; }
+.range2 input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #ffffff; background: #111111; box-shadow: 0 0 0 1px #111111; pointer-events: auto; cursor: grab; }
+.range2 input:focus-visible::-webkit-slider-thumb { outline: 2px solid #111111; outline-offset: 3px; }
+.row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; font-size: 0.85rem; }
+.stage { position: relative; background: #111111; }
+.stage video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: fill; }
+.stage video.mirrored { transform: scaleX(-1); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
+.route { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; border-bottom: 1px solid var(--border); padding: 0.6rem 0; font-size: 0.85rem; }
+.route details { grid-column: 1 / -1; }
+.route summary { cursor: pointer; color: var(--text-muted); font-size: 0.75rem; }
+.route details label { display: block; margin-top: 0.4rem; max-width: 360px; }
+.route details input[type="range"] { display: block; width: 100%; }
+@media (max-width: 560px) {
+    .route { grid-template-columns: 3rem minmax(0, 1fr) auto; }
+    .route .to { grid-column: 2; }
+}

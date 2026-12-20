@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Shows what the Soniphorm toolkit is sending.">
+    <title>Toolkit receiver - Soniphorm</title>
+    <link rel="icon" href="../favicon.png">
+    <link rel="stylesheet" href="../css/styles.css?v=5">
+    <link rel="stylesheet" href="../css/mono.css?v=23">
+    <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1 class="logo"><a href="../index.html"><img src="../images/soniphormLogo.png" alt="Soniphorm"></a></h1>
+            <nav class="nav">
+                <a href="../index.html">Home</a>
+                <a href="../products.html">Products</a>
+                <a href="../software.html">Software</a>
+                <a href="../workshops.html">Workshops</a>
+                <a href="../mentoring.html">Mentoring</a>
+                <a href="../podcast.html">Podcast</a>
+                <a href="https://discord.gg/yAFWg4eQXQ" target="_blank">Discord</a>
+                <a href="../contact.html">Contact</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="toolkit">
+        <h1>Receive</h1>
+        <p class="lede">What the toolkit is sending on channel <strong id="channel"></strong>.</p>
+        <p class="status" id="state" role="status"></p>
+        <div id="values"></div>
+    </main>
+    <script type="module">
+        import { BROKER, topicFor, loadMqtt } from './outputs/relay.js';
+        const channel = decodeURIComponent(location.hash.slice(1));
+        const state = (text) => { document.getElementById('state').textContent = text; };
+        document.getElementById('channel').textContent = channel;
+        const rows = new Map();
+        if (!channel) state('Open this page from the link in the toolkit.');
+        else loadMqtt().then(() => {
+            const client = mqtt.connect(BROKER, { reconnectPeriod: 2000 });
+            client.on('connect', () => { state('Listening.'); client.subscribe(topicFor(channel)); });
+            client.on('message', (topic, payload) => {
+                let message;
+                try { message = JSON.parse(payload); } catch { return; }
+                if (Array.isArray(message?.midi)) {
+                    const [status, number, amount] = message.midi;
+                    message = { name: (status === 0xb0 ? 'CC ' : 'Note ') + number, value: status === 0x80 ? 0 : amount / 127 };
+                }
+                if (typeof message?.name !== 'string' || typeof message.value !== 'number') return;
+                if (!rows.has(message.name) && rows.size < 48) {
+                    const row = document.createElement('div');
+                    row.className = 'meter';
+                    const label = document.createElement('span');
+                    label.textContent = message.name;
+                    const bar = document.createElement('b');
+                    bar.append(document.createElement('i'));
+                    row.append(label, bar);
+                    document.getElementById('values').append(row);
+                    rows.set(message.name, bar.firstChild);
+                }
+                const fill = rows.get(message.name);
+                if (fill) fill.style.width = Math.min(100, Math.max(0, message.value * 100)) + '%';
+            });
+        }).catch((error) => state(error.message));
+    </script>
+</body>
+</html>

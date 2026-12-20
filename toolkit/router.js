@@ -1,0 +1,39 @@
+// The patch: routes from input signals to output targets. No browser code here.
+// Every signal is a number from 0 to 1. A trigger or gate is 1 (on) or 0 (off).
+
+export const clamp = (v) => Math.min(1, Math.max(0, v));
+
+export function newRoute(from = '', to = '') {
+  return { from, to, min: 0, max: 1, invert: false, smooth: 0, threshold: 0.5 };
+}
+
+// getKind(targetId) is 'value' or 'trigger'. send(targetId, number, from, note) delivers.
+// Inputs that play notes also give the note itself (0 when it stops).
+export function createRouter(getKind, send) {
+  let routes = [];
+  const memory = new Map(); // per route: last smoothed value, or whether it is on
+
+  return {
+    get routes() { return routes; },
+    setRoutes(next) { routes = next; memory.clear(); },
+    emit(signal, value, note) {
+      for (const route of routes) {
+        if (route.from !== signal || !route.to) continue;
+        const kind = getKind(route.to);
+        let input = route.invert ? 1 - clamp(value) : clamp(value);
+        if (kind === 'trigger' && note !== undefined) input = note ? 1 : 0; // any note presses, silence lets go
+        if (kind === 'trigger') {
+          // Fires on the way up through the threshold, releases a little below it.
+          const on = memory.get(route) === true;
+          const next = on ? input > route.threshold - 0.05 : input >= route.threshold && input > 0;
+          if (next !== on) { memory.set(route, next); send(route.to, next ? 1 : 0, route.from, note); }
+        } else if (kind === 'value') {
+          const last = memory.get(route);
+          const eased = last === undefined ? input : last + (input - last) * (1 - route.smooth);
+          memory.set(route, eased);
+          send(route.to, route.min + (route.max - route.min) * eased, route.from, note);
+        }
+      }
+    },
+  };
+}

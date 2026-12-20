@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Turn your phone into a controller: movement, microphone and camera, patched to sound or sent to other devices.">
+    <title>Toolkit - Soniphorm</title>
+    <link rel="icon" href="../favicon.png">
+    <link rel="stylesheet" href="../css/styles.css?v=5">
+    <link rel="stylesheet" href="../css/mono.css?v=23">
+    <link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1 class="logo"><a href="../index.html"><img src="../images/soniphormLogo.png" alt="Soniphorm"></a></h1>
+            <nav class="nav">
+                <a href="../index.html">Home</a>
+                <a href="../products.html">Products</a>
+                <a href="../software.html">Software</a>
+                <a href="../workshops.html">Workshops</a>
+                <a href="../mentoring.html">Mentoring</a>
+                <a href="../podcast.html">Podcast</a>
+                <a href="https://discord.gg/yAFWg4eQXQ" target="_blank">Discord</a>
+                <a href="../contact.html">Contact</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="toolkit">
+        <h1>Toolkit</h1>
+        <p class="lede">Turn your phone into a controller: movement, microphone, camera and location, patched to sound or sent to other devices.</p>
+
+        <div class="sound"><button class="btn-secondary" id="sound">Sound on</button>
+            <select id="wave" aria-label="Sound"><option value="triangle">Soft</option><option value="sine">Pure</option><option value="square">Hollow</option><option value="sawtooth">Bright</option></select></div>
+
+        <h3>Inputs</h3>
+        <div class="cards column">
+            <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="tilt-body">Movement</button></h2><button class="btn-secondary" id="tilt-start">Start</button></div>
+                <div class="body closed" id="tilt-body">
+                <div id="tilt-meters"></div>
+                </div>
+                <p class="status" id="tilt-status" role="status"></p>
+            </section>
+            <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="mic-body">Microphone</button></h2><button class="btn-secondary" id="mic-start">Start</button></div>
+                <div class="body closed" id="mic-body">
+                <label class="wide">Gate level <input type="range" id="mic-gate" min="0.02" max="0.6" step="0.01" value="0.08"></label>
+                <div class="wide">Note range <span id="mic-range-text"></span>
+                    <div class="heard" id="mic-heard" aria-hidden="true"></div>
+                    <div class="range2">
+                        <input type="range" id="mic-low" min="24" max="96" step="1" value="36" aria-label="Lowest note">
+                        <input type="range" id="mic-high" min="24" max="96" step="1" value="72" aria-label="Highest note">
+                    </div>
+                </div>
+                <p class="hint">The top strip shows the note being heard: the louder it is, the taller the mark. Sounds quieter than the gate level, or outside the range, send no note.</p>
+                <div id="mic-meters"></div>
+                <h4>Key and scale</h4>
+                <p class="row"><button class="btn-secondary" id="learn">Learn</button> <button class="btn-secondary" id="play-loop" disabled>Play loop</button></p>
+                <p class="hint">Tap Learn, play or sing for 10 to 30 seconds, then tap Stop learning. Play loop repeats it on the oscillator and sends its notes to your routes.</p>
+                <p class="row" id="guesses"></p>
+                <p class="row"><label>Key <select id="root"></select></label> <label>Snap to <select id="scale"></select></label></p>
+                </div>
+                <p class="status" id="mic-status" role="status"></p>
+            </section>
+            <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="camera-body">Camera grid</button></h2><button class="btn-secondary" id="camera-start">Start</button></div>
+                <div class="body closed" id="camera-body">
+                <div class="stage"><video id="cam-video" playsinline muted></video><canvas id="cam-grid"></canvas></div>
+                <p class="row"><label>Across <select id="cam-cols"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label>Down <select id="cam-rows"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label><input type="checkbox" id="cam-mirror"> Mirror</label></p>
+                <label class="wide">Sensitivity <input type="range" id="cam-sense" min="0" max="1" step="0.01" value="0.7"></label>
+                <p class="hint">Tap a zone to switch it off.</p>
+                <div id="camera-meters"></div>
+                </div>
+                <p class="status" id="camera-status" role="status"></p>
+            </section>
+            <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="keys-body">Keyboard</button></h2></div>
+                <div class="body closed" id="keys-body">
+                <div class="piano" id="piano"></div>
+                <div class="octave"><button class="btn-secondary" id="octave-down" aria-label="Octave down">&#8592;</button> <span id="octave-text"></span> <button class="btn-secondary" id="octave-up" aria-label="Octave up">&#8594;</button></div>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="gps-body">GPS position</button></h2><button class="btn-secondary" id="gps-start">Start</button></div>
+                <div class="body closed" id="gps-body">
+                <p class="row"><button class="btn-secondary" id="gps-centre">Centre here</button></p>
+                <label class="wide">Area: <span id="gps-size-text"></span> from centre to edge <input type="range" id="gps-size" min="5" max="200" step="5" value="30"></label>
+                <p class="hint">For outdoors. Readings are only good to a few metres, so give it space.</p>
+                <div id="gps-meters"></div>
+                </div>
+                <p class="status" id="gps-status" role="status"></p>
+            </section>
+        </div>
+
+        <h3>Tools</h3>
+        <div class="cards column">
+            <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="tuner-body">Tuner</button></h2><button class="btn-secondary" id="tuner-start">Start</button></div>
+                <div class="body closed" id="tuner-body">
+                <div class="tuner" id="tuner">
+                    <p class="tuner-note" id="tuner-note">-</p>
+                    <div class="tuner-scale"><i id="tuner-needle"></i></div>
+                    <p class="tuner-ends"><span>flat</span><span id="tuner-detail">play one note</span><span>sharp</span></p>
+                </div>
+                <p class="row"><label>A = <input type="number" id="a4" min="415" max="466" step="1" value="440" inputmode="numeric"> Hz</label></p>
+                </div>
+                <p class="status" id="tuner-status" role="status"></p>
+            </section>
+        </div>
+
+        <h3>Patch</h3>
+        <div id="routes"></div>
+        <p class="row"><select id="patches" aria-label="Saved patches"></select> <button class="plain" id="patch-delete">Delete</button></p>
+        <p class="row"><input type="text" id="patch-name" placeholder="Patch name" aria-label="Patch name"> <button class="btn-secondary" id="patch-save">Save patch</button></p>
+        <p class="row"><button class="btn-secondary" id="add-route">Add route</button> <button class="plain" id="reset">Reset patch</button></p>
+
+        <h3>Outputs</h3>
+        <div class="cards">
+            <section class="card">
+                <div class="card-head"><h2>Send</h2><button class="btn-secondary" id="connect">Connect</button></div>
+                <label class="wide">Channel <input type="text" id="channel" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+                <p class="hint">Goes over the internet through a free public relay. Anyone who knows the channel name can read or send on it.</p>
+                <p class="hint"><a id="receive-link" href="receive.html" target="_blank">Open the receiving page</a></p>
+                <p class="status" id="relay-status" role="status"></p>
+            </section>
+        </div>
+    </main>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
