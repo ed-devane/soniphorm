@@ -1,8 +1,9 @@
-// On-phone sound: one held tone and four plucked notes.
+// On-phone sound: one held tone and the plucked notes.
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
-const NOTES = [60, 64, 67, 72]; // C E G C
+// One note for each camera zone, up to 4 by 4: C major pentatonic going up.
+export const NOTES = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
 
 export function createSynth(getContext, getOutput) {
   let out = null;
@@ -61,7 +62,7 @@ export function createSynth(getContext, getOutput) {
         drone.frequency.setTargetAtTime(hz(48 + value * 24), t, 0.03);
         droneGain.gain.setTargetAtTime(0.25, t, 0.05);
       } else if (target === 'synth.bright') setBright(value);
-      else if (value) pluck(NOTES[Number(target.slice(-1)) - 1]);
+      else if (value) pluck(NOTES[Number(target.slice('synth.note'.length)) - 1]);
     },
     hush() { droneGain?.gain.setTargetAtTime(0, getContext().currentTime, 0.05); },
   };

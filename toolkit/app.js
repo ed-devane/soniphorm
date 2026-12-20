@@ -1,17 +1,17 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=4';
-import { createTilt } from './sources/tilt.js?v=4';
-import { createMic } from './sources/mic.js?v=4';
-import { noteName } from './sources/pitch.js?v=4';
-import { createCamera } from './sources/camera.js?v=4';
-import { createGps } from './sources/gps.js?v=4';
-import { createRecorder, createPlayer } from './sources/loop.js?v=4';
-import { createVoice } from './outputs/voice.js?v=4';
-import { createKeys } from './sources/keys.js?v=4';
-import { createTuner, tuning } from './sources/tuner.js?v=4';
-import { createSynth } from './outputs/synth.js?v=4';
-import { createRelay } from './outputs/relay.js?v=4';
+import { createRouter, newRoute } from './router.js?v=5';
+import { createTilt } from './sources/tilt.js?v=5';
+import { createMic } from './sources/mic.js?v=5';
+import { noteName } from './sources/pitch.js?v=5';
+import { createCamera } from './sources/camera.js?v=5';
+import { createGps } from './sources/gps.js?v=5';
+import { createRecorder, createPlayer } from './sources/loop.js?v=5';
+import { createVoice } from './outputs/voice.js?v=5';
+import { createKeys } from './sources/keys.js?v=5';
+import { createTuner, tuning } from './sources/tuner.js?v=5';
+import { createSynth, NOTES } from './outputs/synth.js?v=5';
+import { createRelay } from './outputs/relay.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -61,12 +61,31 @@ const defaults = () => [
   ...[1, 2, 3, 4].map((n) => route('camera.zone' + n, 'synth.note' + n)),
 ];
 
+// Gives every zone in the grid that has no route a note of its own, on whichever
+// outputs the other zones already play: the phone, MIDI, or both.
+function fillZones(routes) {
+  const notes = routes.filter((r) => r.from.startsWith('camera.zone'));
+  const midi = notes.some((r) => r.to.startsWith('relay.note'));
+  const sound = !midi || notes.some((r) => r.to.startsWith('synth.note'));
+  const added = [];
+  for (const { id } of camera.signals) {
+    if (notes.some((r) => r.from === id)) continue;
+    const i = Number(id.slice('camera.zone'.length)) - 1;
+    if (sound) added.push(route(id, 'synth.note' + (i + 1)));
+    if (midi) added.push(route(id, 'relay.note' + NOTES[i]));
+  }
+  return [...routes, ...added];
+}
+// A zone outside the grid keeps its route for when the grid grows again, but isn't listed.
+const offGrid = (r) => r.from.startsWith('camera.zone') && !camera.signals.some((s) => s.id === r.from);
+
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* start fresh */ }
 // Older patches had the mic's note twice.
 const upToDate = (routes) => routes.map((r) => (r.from === 'mic.pitch' ? { ...r, from: 'mic.note' } : r));
 router.setRoutes(upToDate(saved.routes ?? defaults()));
 camera.setGrid(saved.cols ?? 2, saved.rows ?? 2);
+if (!saved.filled) router.setRoutes(fillZones(router.routes)); // grids set up before zones filled themselves
 $('channel').value = saved.channel || Math.random().toString(36).slice(2, 8);
 
 function save() {
@@ -75,7 +94,7 @@ function save() {
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
         gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
         a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, sound: soundOn, wave: $('wave').value,
-        take }));
+        take, filled: true }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
 
@@ -228,8 +247,7 @@ for (const id of ['cam-cols', 'cam-rows']) {
   $(id).addEventListener('change', () => {
     camera.setGrid(Number($('cam-cols').value), Number($('cam-rows').value));
     showMeters(camera);
-    drawPatch();
-    save();
+    changePatch(fillZones(router.routes));
   });
 }
 
@@ -394,6 +412,7 @@ function drawPatch() {
   const list = $('routes');
   list.textContent = '';
   router.routes.forEach((r, index) => {
+    if (offGrid(r)) return;
     const row = document.createElement('div');
     row.className = 'route';
 

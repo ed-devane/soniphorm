@@ -34,7 +34,7 @@
         <div id="values"></div>
     </main>
     <script type="module">
-        import { BROKER, topicFor, loadMqtt } from './outputs/relay.js?v=4';
+        import { BROKER, topicFor, loadMqtt } from './outputs/relay.js?v=5';
         const channel = decodeURIComponent(location.hash.slice(1));
         const state = (text) => { document.getElementById('state').textContent = text; };
         document.getElementById('channel').textContent = channel;

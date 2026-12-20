@@ -1,11 +1,12 @@
 // Sends values to other devices through a free public MQTT broker.
 
+import { NOTES } from './synth.js?v=5';
+
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const topicFor = (channel) => 'soniphorm/toolkit/' + channel;
 const NAMES = ['A', 'B', 'C', 'D'];
 // MIDI is sent on channel 1: controllers 20 to 23, and notes.
 const CCS = [20, 21, 22, 23];
-const NOTES = [60, 64, 67, 72];
 
 export function loadMqtt() {
   if (window.mqtt) return Promise.resolve();
