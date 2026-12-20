@@ -19,8 +19,6 @@
     <main class="toolkit">
         <p class="lede">What the toolkit is sending on channel <strong id="channel"></strong>.</p>
         <p class="status" id="state" role="status"></p>
-        <p class="row"><button class="btn-secondary" id="midi-use">Send MIDI to a port</button><select id="midi-port" aria-label="MIDI port" hidden></select></p>
-        <p class="hint" id="midi-hint">For Ableton Live and other music software on this computer. Use Chrome or Edge. On Windows, install loopMIDI and make a port first, then choose that port in Live.</p>
         <div id="values"></div>
     </main>
     <script type="module">
@@ -29,42 +27,6 @@
         const state = (text) => { document.getElementById('state').textContent = text; };
         document.getElementById('channel').textContent = channel;
         const rows = new Map();
-
-        // MIDI out to the computer's own ports, so Live and others can use it.
-        let port = null;
-        const held = new Set(); // notes that are on, so a change of port can end them
-        const pick = document.getElementById('midi-port');
-        const hint = document.getElementById('midi-hint');
-        const quiet = () => { for (const n of held) port?.send([0x80, n, 0]); held.clear(); };
-        const sendMidi = (bytes) => {
-            if (!port) return;
-            if (bytes[0] === 0x90 && bytes[2]) held.add(bytes[1]);
-            if (bytes[0] === 0x80 || (bytes[0] === 0x90 && !bytes[2])) held.delete(bytes[1]);
-            port.send(bytes);
-        };
-        document.getElementById('midi-use').addEventListener('click', async (e) => {
-            if (!navigator.requestMIDIAccess) { hint.textContent = 'This browser cannot send MIDI. Use Chrome or Edge.'; return; }
-            try {
-                const access = await navigator.requestMIDIAccess();
-                const fill = () => {
-                    const was = port?.id;
-                    pick.textContent = '';
-                    pick.append(new Option('Not sending', ''));
-                    for (const out of access.outputs.values()) pick.append(new Option(out.name, out.id));
-                    pick.value = [...pick.options].some((o) => o.value === was) ? was : '';
-                    port = access.outputs.get(pick.value) ?? null;
-                    if (access.outputs.size === 0) hint.textContent = 'No MIDI ports found. On Windows, make one in loopMIDI first.';
-                };
-                access.onstatechange = fill;
-                fill();
-                pick.hidden = false;
-                e.target.hidden = true;
-                pick.addEventListener('change', () => { quiet(); port = access.outputs.get(pick.value) ?? null; });
-            } catch (error) {
-                hint.textContent = 'MIDI was not allowed: ' + error.message;
-            }
-        });
-        addEventListener('pagehide', quiet);
         if (!channel) state('Open this page from the link in the toolkit.');
         else loadMqtt().then(() => {
             const client = mqtt.connect(BROKER, { reconnectPeriod: 2000 });
@@ -73,7 +35,6 @@
                 let message;
                 try { message = JSON.parse(payload); } catch { return; }
                 if (Array.isArray(message?.midi)) {
-                    sendMidi(message.midi);
                     const [status, number, amount] = message.midi;
                     message = { name: (status === 0xb0 ? 'CC ' : 'Note ') + number, value: status === 0x80 ? 0 : amount / 127 };
                 }
