@@ -16,6 +16,9 @@
   button, select { font: inherit; background: #fff; color: #000; border: 1px solid #000; border-radius: 2px; cursor: pointer; }
   button { height: 28px; padding: 0 12px; }
   button.primary { background: #000; color: #fff; }
+  #connect { min-width: 100px; }
+  .stage[inert], .settings[inert] { opacity: .4; filter: grayscale(1); }
+  button:disabled, select:disabled { color: #b0b0b4; border-color: #b0b0b4; cursor: default; }
   .stage, .settings { position: relative; width: 100%; max-width: 1200px; min-width: 1000px; margin: 0 auto; }
   .stage svg { width: 100%; display: block; }
   .stage select { position: absolute; height: 24px; font-size: 10.5px; padding: 0; }
@@ -32,21 +35,82 @@
   .spin { animation: spin .8s linear infinite; }
   .spin.rev { animation-direction: reverse; }
   .blink { animation: blink .3s steps(1) infinite; }
+  #save { min-width: 150px; }
+  #fwPanel { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #fwPanel[hidden] { display: none; }
+  #fwPanel > div { background: #fff; border: 1px solid #000; width: min(480px, 92vw); padding: 16px 20px; }
+  #fwPanel h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+  #fwPanel .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  #fwBar { height: 8px; border: 1px solid #000; margin-top: 10px; }
+  #fwBar > div { height: 100%; width: 0; background: #000; }
+  #fwMsg { margin-top: 8px; min-height: 2.8em; }
+  #fwNotes { color: #444; }
+  #midiKey { max-width: 1200px; margin: 8px auto; font-size: 12px; }
+  #midiKey summary { cursor: pointer; font-weight: 600; padding: 6px 0; border-top: 1px solid #000; }
+  #midiKey table { border-collapse: collapse; margin: 6px 0; width: 100%; }
+  #midiKey th, #midiKey td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid #d4d4d8; vertical-align: top; }
+  #midiKey p { margin: 6px 0; color: #444; }
+  .menu-wrap { position: relative; }
+  .hamburger { position: relative; display: flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0; }
+  .hamburger .dot, .menu-item .dot { width: 7px; height: 7px; border-radius: 50%; background: #111; }
+  .hamburger .dot { position: absolute; top: 3px; right: 3px; }
+  .menu-item .dot { display: inline-block; margin-left: auto; }
+  .menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 230px; display: flex; flex-direction: column;
+          background: #fff; border: 1px solid #111; border-radius: 2px; padding: 4px; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+  .menu[hidden] { display: none; }
+  .menu-heading { padding: 8px 10px 3px; font-size: 11px; font-weight: 600; color: #111; }
+  .menu select { margin: 0 10px 4px; height: 26px; font-size: 12px; }
+  .menu .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; padding: 7px 10px; border: none;
+                     background: transparent; color: #111; text-align: left; font-size: 12px; font-weight: 500; }
+  .menu .menu-item:hover { background: #eef0f2; }
+  .menu-sep { height: 1px; margin: 6px 0 4px; background: #d4d4d8; }
+  .menu-version { padding: 6px 10px 4px; font-size: 11px; color: #8a8a8e; white-space: nowrap; cursor: default; user-select: none; }
 </style>
 </head>
 <body>
 <header>
   <a class="brand" href="https://soniphorm.com/"><img src="logo.png" alt="Soniphorm"><h1>drive</h1></a>
-  <span id="status">Not connected (preview only)</span>
-  <button id="connect">Connect</button>
+  <span id="status"></span>
   <button id="save">Save to board</button>
-  <button id="stop" class="primary">Stop all</button>
+  <button id="connect">Connect</button>
+  <div class="menu-wrap">
+    <button id="menuBtn" class="hamburger" title="Menu" aria-haspopup="true" aria-expanded="false">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/></svg>
+      <span id="menuDot" class="dot" hidden></span>
+    </button>
+    <div id="menu" class="menu" hidden>
+      <div class="menu-heading">MIDI address</div>
+      <select id="unit" title="Omni answers every MIDI channel; Unit N answers MIDI channel N only."></select>
+      <div class="menu-heading">Wireless</div>
+      <select id="link" title="Wireless MIDI from a brain unit (ESP-NOW, no router needed)."></select>
+      <div class="menu-heading">MIDI from this computer</div>
+      <button id="midiBtn" class="menu-item">Use a MIDI input</button>
+      <select id="midiIn" style="display:none"></select>
+      <div class="menu-sep"></div>
+      <button id="fwBtn" class="menu-item">Firmware</button>
+      <div class="menu-version" id="menuVersion">Board firmware: not connected</div>
+    </div>
+  </div>
 </header>
+<div id="fwPanel" hidden><div>
+  <h2>Firmware</h2>
+  <div id="fwVersions"></div>
+  <p id="fwNotes"></p>
+  <div id="fwBar"><div></div></div>
+  <div id="fwMsg"></div>
+  <div class="row">
+    <button id="fwGo" class="primary">Update firmware</button>
+    <button id="fwPick" style="display:none" class="primary">Choose the board</button>
+    <button id="fwClose">Close</button>
+  </div>
+</div></div>
 <main>
   <div class="stage" id="stage"></div>
   <div class="settings" id="settings"></div>
+  <details id="midiKey"><summary>MIDI key: which note drives which output</summary><div id="midiKeyBody"></div></details>
   <p id="log">Choose how each output is wired from the menus under its terminals. The red buttons work like the real ones.</p>
 </main>
+<script src="lib/md5.min.js"></script>
 <script>
 // Coordinates are pixels of board.png (2160 x 793), pushed down by TOP to leave room for the wiring.
 const W = 2160, TOP = 300, H = 793 + TOP;
@@ -178,8 +242,26 @@ function press(i, n) {
   drawBoardAndMenus();
 }
 
-function render() { drawBoardAndMenus(); drawSettings(); }
-$('stop').onclick = () => { send('x'); ch.forEach(c => { c.dir = 0; c.A.on = c.B.on = false; }); say('All outputs stopped'); drawBoardAndMenus(); };
+
+// MIDI key: built from the current output modes so it always matches what the board will do.
+const KEY_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G'];   // pitch class 0..7 -> output (pc/2+1), side A for even
+function drawMidiKey() {
+  const rows = [];
+  ch.forEach((c, i) => ['A', 'B'].forEach((n, k) => {
+    const pc = i * 2 + k, note = KEY_NOTES[pc];
+    let does;
+    if (c.mode === 'bi') does = n === 'A' ? 'Reverse (<) while the note is held, at ' + c.rev + '%' : 'Forward (>) while the note is held, at ' + c.fwd + '%';
+    else if (c[n].type === 'solenoid') does = 'Solenoid: one pulse of ' + c[n].pulse + ' ms on note on. Note length and note off are ignored.';
+    else does = 'Motor on at ' + c[n].power + '% while the note is held';
+    rows.push('<tr><td>' + note + '</td><td>Output ' + (i + 1) + n + '</td><td>' + (c.mode === 'bi' ? 'Full H-bridge' : 'Half-bridge') + '</td><td>' + does + '</td></tr>');
+  }));
+  $('midiKeyBody').innerHTML =
+    '<table><tr><th>Note</th><th>Output</th><th>Wired as</th><th>What it does</th></tr>' + rows.join('') + '</table>' +
+    '<p>The octave does not matter: C in any octave (for example note 60) is the same as every other C. Notes above G (G#, A, A#, B) are ignored.</p>' +
+    '<p>Note on starts the output. For motors and full H-bridge outputs, note off stops it. Solenoids ignore note off: they fire for the pulse length set on this page, so a long note cannot keep a solenoid energised and overheat it.</p>' +
+    '<p>Speed and pulse length come from the settings above. Velocity scales the speed of motors and full H-bridge outputs: 127 runs at the speed set above and lower values run slower (solenoid pulses ignore velocity). Controller 123 (all notes off) or 120 (all sound off) stops everything. The MIDI address in the menu limits the board to one MIDI channel, or Omni for all 16.</p>';
+}
+function render() { drawBoardAndMenus(); drawSettings(); drawMidiKey(); }
 // ---- Web Serial ------------------------------------------------------------
 let port = null, writer = null, reader = null, dragging = false, queue = Promise.resolve();
 const encoder = new TextEncoder();
@@ -192,8 +274,15 @@ function onLine(line) {
     let cfg;
     try { cfg = JSON.parse(line.slice(4)); } catch (e) { return; }
     cfg.ch.forEach((c, i) => Object.assign(ch[i], c));
+    if (cfg.unit !== undefined && document.activeElement !== $('unit')) $('unit').value = cfg.unit;
+    if (cfg.link && document.activeElement !== $('link')) { $('link').options[2].hidden = cfg.link !== 'send'; $('link').value = cfg.link; }
+    if (boardFw === null) { boardFw = cfg.fw || 'older'; showFirmware(); }
     if (!document.activeElement || document.activeElement.tagName !== 'SELECT') drawBoardAndMenus();   // do not close an open menu
-    if (!dragging) drawSettings();
+    if (!dragging) { drawSettings(); drawMidiKey(); }
+  } else if (line.startsWith('LINK ')) {
+    try { showLink(JSON.parse(line.slice(5))); } catch (e) {}
+  } else if (line.trim() === 'saved to board') {
+    showSave('Saved to board', true);   // the board's own reply, so it really was written
   } else if (line.trim()) say('Board: ' + line.trim());
 }
 async function readLoop() {
@@ -220,9 +309,24 @@ async function disconnect() {
   try { writer.releaseLock(); } catch (e) {}
   writer = null;
   try { await p.close(); } catch (e) {}
-  $('status').textContent = 'Not connected (preview only)';
-  $('connect').textContent = 'Connect';
+  clearInterval(linkPoll);
+  showConnected(false);
+  showFirmware();
 }
+function showConnected(on) {
+  $('connect').textContent = on ? 'Connected' : 'Connect';
+  $('connect').classList.toggle('primary', on);   // white on black while connected
+  $('connect').title = on ? 'Click to disconnect' : '';
+  $('status').textContent = '';
+  // Everything that acts on the board is greyed out and unclickable until one is connected.
+  // ?demo on the address leaves the controls live with no board (for filming); they only animate the page.
+  const live = on || new URLSearchParams(location.search).has('demo');
+  document.querySelectorAll('.stage, .settings').forEach(el => el.inert = !live);
+  ['save', 'unit', 'link'].forEach(id => $(id).disabled = !live);
+  $('save').textContent = 'Save to board';
+  $('save').classList.remove('primary');
+}
+showConnected(false);
 $('connect').onclick = async () => {
   if (port) { disconnect(); return; }
   if (!navigator.serial) { say('This browser has no Web Serial. Use Chrome or Edge on a computer.'); return; }
@@ -232,12 +336,212 @@ $('connect').onclick = async () => {
     port = p;
   } catch (e) { say('Could not connect: ' + e.message + ' (close any serial monitor first)'); return; }
   writer = port.writable.getWriter();
-  $('status').textContent = 'Connected';
-  $('connect').textContent = 'Disconnect';
+  showConnected(true);
+  boardFw = null;
   readLoop();
   send('get');
+  linkPoll = setInterval(() => send('linkstat'), 1000);
 };
-$('save').onclick = () => { if (port) send('save'); else say('Connect to the board first.'); };
+let saveTimer = 0;
+// Button label doubles as the confirmation; it goes back to "Save to board" after a few seconds.
+function showSave(label, done) {
+  clearTimeout(saveTimer);
+  $('save').textContent = label;
+  $('save').classList.toggle('primary', !!done);
+  if (label !== 'Save to board') saveTimer = setTimeout(() => showSave('Save to board'), 3000);
+}
+$('save').onclick = () => {
+  if (!port) return;
+  showSave('Saving...');
+  send('save');
+  // No reply from the board: say so instead of letting it pass silently.
+  saveTimer = setTimeout(() => showSave('Not saved, try again'), 2000);
+};
+// ---- Menu (hamburger, same look as the patcher) ----
+function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
+$('menuBtn').onclick = e => { e.stopPropagation(); const open = $('menu').hidden; $('menu').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); if (open) showFirmware(); };
+document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('.menu-wrap')) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
+// ---- MIDI in (USB MIDI on this computer -> board) ----------------------------
+// Notes and CCs from the chosen input are passed to the board as "midi <status> <d1> <d2>".
+// The board maps note C..G (any octave) to outputs 1A, 1B, 2A, 2B, 3A, 3B, 4A, 4B.
+let midi = null, midiInput = null;
+function onMidi(e) {
+  const [st, d1 = 0, d2 = 0] = e.data;
+  const type = st & 0xF0;
+  if (type !== 0x80 && type !== 0x90 && type !== 0xB0) return;   // ignore clock, sysex and the rest
+  if (!port) { say('MIDI arriving - connect to the board to pass it on.'); return; }
+  send(`midi ${st} ${d1} ${d2}`);
+}
+function fillMidiInputs() {
+  const sel = $('midiIn'), keep = sel.value;
+  sel.textContent = '';
+  const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add('', 'MIDI in: off');
+  midi.inputs.forEach(i => add(i.id, 'MIDI in: ' + i.name));
+  sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+}
+function useMidiInput(id) {
+  if (midiInput) midiInput.onmidimessage = null;
+  midiInput = id ? midi.inputs.get(id) : null;
+  if (midiInput) { midiInput.onmidimessage = onMidi; say('Listening to MIDI from ' + midiInput.name); }
+  else say('MIDI in off');
+}
+$('midiBtn').onclick = async () => {
+  if (!navigator.requestMIDIAccess) { say('This browser has no Web MIDI. Use Chrome or Edge.'); return; }
+  try { midi = await navigator.requestMIDIAccess(); }
+  catch (e) { say('MIDI access refused: ' + e.message); return; }
+  $('midiBtn').style.display = 'none';
+  $('midiIn').style.display = '';
+  fillMidiInputs();
+  midi.onstatechange = () => { fillMidiInputs(); if (midiInput && midiInput.state !== 'connected') useMidiInput(''); };
+  $('midiIn').onchange = () => useMidiInput($('midiIn').value);
+  say(midi.inputs.size ? 'Choose the MIDI input to pass on to the board.' : 'No MIDI inputs found - plug in the MIDI device.');
+};
+// ---- Unit address + wireless link ----------------------------------------------
+let linkPoll = null;
+for (let u = 0; u <= 16; u++) {
+  const o = document.createElement('option'); o.value = u;
+  o.textContent = u ? 'Unit ' + u + ' (MIDI ch ' + u + ')' : 'Omni (all MIDI channels)';
+  $('unit').appendChild(o);
+}
+// The Drive only receives (from a brain unit). 'send' is a serial-only bench mode (link send) that lets a
+// second Drive stand in for the brain; the menu only shows it when a board is already in that mode.
+[['off', 'Wireless off'], ['recv', 'Wireless on'], ['send', 'Wireless: test sender']].forEach(([v, t]) => {
+  const o = document.createElement('option'); o.value = v; o.textContent = t; o.hidden = v === 'send'; $('link').appendChild(o);
+});
+$('unit').onchange = () => {
+  $('unit').blur();
+  if (!port) { say('Connect to the board first.'); return; }
+  send('unit ' + $('unit').value);
+  say(+$('unit').value ? 'This board now answers MIDI channel ' + $('unit').value + ' only (saved on the board).' : 'This board answers every MIDI channel (saved on the board).');
+};
+$('link').onchange = () => {
+  $('link').blur();
+  if (!port) { say('Connect to the board first.'); return; }
+  send('link ' + $('link').value);
+  say({ off: 'Wireless off (radio off).', send: 'Test sender: this board passes on the MIDI it gets by USB or TRS.',
+        recv: 'Wireless on: this board plays MIDI sent by the brain unit.' }[$('link').value]);
+};
+function showLink(l) {
+  let t = '';
+  if (!l.up && l.role !== 'off') t = 'Wireless failed to start';
+  else if (l.role === 'send') t = 'Test sender (' + l.sent + ' packets)';
+  else if (l.role === 'recv') t = l.heard ? 'Wireless: receiving' + (l.lost ? ' (' + l.lost + ' events lost)' : '') : 'Wireless: waiting for the brain';
+  $('status').textContent = t;
+}
+// ---- Firmware update ---------------------------------------------------------------
+// Same path as the patcher: DOWNLOAD reboots the board into its USB-Serial/JTAG downloader
+// (it shows up as a new "USB JTAG/serial debug unit" port), then esptool-js writes the app
+// at 0x10000 with the flasher stub and checks it by MD5. The firmware file and its version
+// come from firmware/manifest.json (written by publish_firmware.py).
+let boardFw = null, latest = null, fwBin = null, fwBusy = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fwSay = t => $('fwMsg').textContent = t;
+const fwProgress = f => $('fwBar').firstElementChild.style.width = Math.round(f * 100) + '%';
+function newer(a, b) {             // true if version a is newer than b
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+const updateAvailable = () => latest && boardFw && (boardFw === 'older' || newer(latest.version, boardFw));
+function showFirmware() {
+  $('fwBtn').innerHTML = updateAvailable() ? 'Firmware update available <span class="dot"></span>' : 'Firmware';
+  $('menuDot').hidden = !updateAvailable();
+  $('menuVersion').textContent = 'Board firmware: ' + (!port ? 'not connected' : boardFw === 'older' ? 'older than 1.0.0' : boardFw || 'checking...');
+  if (fwBusy) return;
+  const board = !port ? 'not connected' : boardFw === 'older' ? 'older than 1.0.0' : boardFw || 'checking...';
+  $('fwVersions').textContent = 'On the board: ' + board + '.  Available: ' + (latest ? latest.version + ' (' + latest.date + ')' : 'none found') + '.';
+  $('fwNotes').textContent = latest ? latest.notes : '';
+}
+fetch('firmware/manifest.json?t=' + Date.now(), { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : null).then(m => { latest = m; showFirmware(); }).catch(() => {});
+$('fwBtn').onclick = () => {
+  closeMenu();
+  showFirmware();
+  if (!fwBusy) {
+    fwSay(!latest ? 'No firmware file on this page.' : !port ? 'Connect to the board first, then update.' :
+      updateAvailable() ? 'The board will stop its outputs and restart. Keep the 12 V supply and USB connected.' : 'The board is up to date. You can still reinstall the same version.');
+    fwProgress(0);
+  }
+  $('fwPanel').hidden = false;
+};
+$('fwClose').onclick = () => { if (!fwBusy) $('fwPanel').hidden = true; };
+
+$('fwGo').onclick = async () => {
+  if (fwBusy || !latest) return;
+  if (!port && fwBin) { fwBusy = true; pickAndFlash().catch(fwFail); return; }   // board already in update mode
+  if (!port) { fwSay('Connect to the board first.'); return; }
+  fwBusy = true; $('fwGo').disabled = true; $('fwClose').disabled = true;
+  try {
+    fwSay('Downloading firmware ' + latest.version + '...');
+    const r = await fetch('firmware/' + latest.file + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('firmware file not found (' + r.status + ')');
+    fwBin = new Uint8Array(await r.arrayBuffer());
+    fwSay('Restarting the board into update mode...');
+    send('x');
+    send('DOWNLOAD');
+    await queue;
+    await sleep(1500);                                    // the board needs ~0.7 s before it drops off USB
+    await disconnect();
+    await pickAndFlash();
+  } catch (e) { fwFail(e); }
+};
+// The board comes back as a different USB device, so the browser has to be told which port
+// to use. Normally this still counts as part of the click; if the browser wants a fresh
+// click (or the list was closed), the "Choose the board" button asks again.
+async function pickAndFlash() {
+  fwSay('Choose "USB JTAG/serial debug unit" in the list.');
+  let dev;
+  try { dev = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); }
+  catch (e) {
+    fwSay('Click "Choose the board", then pick "USB JTAG/serial debug unit". If it is not in the list, wait a few seconds and try again.');
+    $('fwPick').style.display = '';
+    fwBusy = false; $('fwGo').disabled = false; $('fwClose').disabled = false;
+    return;
+  }
+  $('fwPick').style.display = 'none';
+  await flash(dev);
+}
+$('fwPick').onclick = () => { fwBusy = true; $('fwGo').disabled = true; $('fwClose').disabled = true; pickAndFlash().catch(fwFail); };
+
+async function flash(dev) {
+  const { ESPLoader, Transport } = await import('./lib/esptool.js');
+  const transport = new Transport(dev, true);
+  const loader = new ESPLoader({ transport, baudrate: 115200, debugLogging: false,
+    terminal: { clean() {}, write() {}, writeLine(t) { console.log('esptool:', t); } } });
+  fwSay('Connecting to the board...');
+  for (let i = 1; ; i++) {                                 // Windows can need a moment before the new port opens
+    try { await loader.main(); break; }
+    catch (e) { if (i >= 10) throw e; fwSay('Waiting for the board (' + i + ')...'); await sleep(1000); }
+  }
+  let data = '';
+  for (let i = 0; i < fwBin.length; i += 8192) data += String.fromCharCode.apply(null, fwBin.subarray(i, i + 8192));
+  fwSay('Writing firmware ' + latest.version + ' - do not unplug the board...');
+  await loader.writeFlash({
+    fileArray: [{ data, address: 0x10000 }], flashSize: 'keep', eraseAll: false, compress: true,
+    reportProgress: (i, written, total) => fwProgress(written / total),
+    calculateMD5Hash: image => {
+      const b = new Uint8Array(image.length);
+      for (let i = 0; i < image.length; i++) b[i] = image.charCodeAt(i) & 0xff;
+      return md5(b);
+    }
+  });
+  fwProgress(1);
+  try { await loader.after(); } catch (e) { console.log('reset after flash:', e); }
+  try { await transport.disconnect(); } catch (e) {}
+  fwBusy = false; $('fwGo').disabled = false; $('fwClose').disabled = false;
+  boardFw = null;
+  fwSay('Done: firmware ' + latest.version + ' is on the board and checked. It should restart by itself in a few seconds; ' +
+        'if it does not, unplug the USB and the 12 V supply and plug them back in. Then press Connect.');
+}
+function fwFail(e) {
+  fwBusy = false; $('fwGo').disabled = false; $('fwClose').disabled = false;
+  fwSay('Update failed: ' + e.message + '. ' + (fwBin ? 'The board is probably still in update mode: click "Choose the board" to try again, ' +
+        'or unplug the USB and the 12 V supply to go back to the old firmware.' : ''));
+  $('fwPick').style.display = fwBin ? '' : 'none';
+}
 render();
 </script>
 </body>

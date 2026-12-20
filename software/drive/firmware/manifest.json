@@ -1,0 +1,7 @@
+{
+  "version": "1.1.0",
+  "file": "drive.bin",
+  "date": "2026-12-20",
+  "notes": "Note velocity now sets the speed of motors and full H-bridge outputs: 127 runs at the speed set on this page, lower values run slower. Buttons are unchanged.",
+  "flashAddress": "0x10000"
+}
