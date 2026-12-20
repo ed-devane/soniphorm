@@ -45,8 +45,21 @@ export function createRelay() {
     }
   }
 
+  // Something that glides, such as tilt, would change its note hundreds of times a second.
+  // It may change note at most 8 times a second, and the latest wanted note is the one played.
+  const gliding = new Map(); // input -> { note, channel } wanted
+  const changedAt = new Map(); // input -> when its note last changed
+  const lastCC = new Map(); // controller slot -> the value last sent
+
   function flush() {
     if (!live()) return;
+    const now = performance.now();
+    for (const [from, want] of gliding) {
+      if (now - (changedAt.get(from) ?? 0) < 125) continue;
+      gliding.delete(from);
+      changedAt.set(from, now);
+      follow(from, want.note, want.channel);
+    }
     for (const messages of waiting.values()) messages.forEach(publish);
     waiting.clear();
   }
@@ -56,6 +69,8 @@ export function createRelay() {
     for (const key of held) publish({ midi: [0x80 | (key >> 7), key & 127, 0] });
     held.clear();
     following.clear();
+    gliding.clear();
+    lastCC.clear();
     waiting.clear();
   }
 
@@ -97,13 +112,21 @@ export function createRelay() {
       let name = target.slice('relay.'.length);
       const channel = Math.min(16, Math.max(1, Number(route?.channel) || 1)) - 1;
       if (name === 'follow') {
-        const note = exact ?? Math.round(value * 127);
-        return follow(from, note, channel);
+        if (exact !== undefined) return follow(from, exact, channel); // a played note goes straight out
+        // A moving value is played on a scale of four octaves, C2 to C6, and eased as above.
+        gliding.set(from, { note: value > 0 ? 36 + Math.round(value * 48) : 0, channel });
+        return;
       }
       if (name === 'note') name += route?.note ?? 60;
       if (name === 'cc') name += route?.cc ?? 20;
       let message = { name, value: Math.round(value * 1000) / 1000 };
-      if (name.startsWith('cc')) message = { midi: [0xb0 | channel, Number(name.slice(2)), Math.round(value * 127)] };
+      if (name.startsWith('cc')) {
+        const level = Math.round(value * 127);
+        const slotKey = name + '@' + channel;
+        if (lastCC.get(slotKey) === level) return; // nothing new to say
+        lastCC.set(slotKey, level);
+        message = { midi: [0xb0 | channel, Number(name.slice(2)), level] };
+      }
       if (name.startsWith('note')) {
         const note = Number(name.slice(4));
         message = { midi: value ? [0x90 | channel, note, 100] : [0x80 | channel, note, 0] };
@@ -125,7 +148,7 @@ export function createRelay() {
       publish({ midi: bytes });
       return true;
     },
-    rest(from) { if (live()) follow(from, 0); }, // let go of one input's note
+    rest(from) { gliding.delete(from); if (live()) follow(from, 0); }, // let go of one input's note
     release() { if (live()) endNotes(); }, // lets go of every note
     async connect(channel, onState) {
       await loadMqtt();
