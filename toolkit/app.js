@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=12';
-import { createTilt } from './sources/tilt.js?v=12';
-import { createMic } from './sources/mic.js?v=12';
-import { noteName } from './sources/pitch.js?v=12';
-import { createCamera } from './sources/camera.js?v=12';
-import { createGps } from './sources/gps.js?v=12';
-import { createRecorder, createPlayer } from './sources/loop.js?v=12';
-import { createVoice } from './outputs/voice.js?v=12';
-import { createKeys } from './sources/keys.js?v=12';
-import { createTuner, tuning } from './sources/tuner.js?v=12';
-import { createFaders } from './sources/faders.js?v=12';
-import { createDrive, drawDrive } from './controls/drive.js?v=12';
-import { createSynth, NOTES } from './outputs/synth.js?v=12';
-import { createRelay } from './outputs/relay.js?v=12';
+import { createRouter, newRoute } from './router.js?v=13';
+import { createTilt } from './sources/tilt.js?v=13';
+import { createMic } from './sources/mic.js?v=13';
+import { noteName } from './sources/pitch.js?v=13';
+import { createCamera } from './sources/camera.js?v=13';
+import { createGps } from './sources/gps.js?v=13';
+import { createRecorder, createPlayer } from './sources/loop.js?v=13';
+import { createVoice } from './outputs/voice.js?v=13';
+import { createKeys } from './sources/keys.js?v=13';
+import { createTuner, tuning } from './sources/tuner.js?v=13';
+import { createFaders } from './sources/faders.js?v=13';
+import { createDrive, drawDrive } from './controls/drive.js?v=13';
+import { createSynth, NOTES } from './outputs/synth.js?v=13';
+import { createRelay } from './outputs/relay.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -213,6 +213,8 @@ function showRange() {
   const place = (note) => (note - low.min) / (low.max - low.min);
   low.parentElement.style.setProperty('--from', place(mic.low));
   low.parentElement.style.setProperty('--to', place(mic.high));
+  $('mic-heard').style.setProperty('--from', place(mic.low));
+  $('mic-heard').style.setProperty('--to', place(mic.high));
   // With both handles at the far right, the low one must be on top to be dragged back.
   low.style.zIndex = mic.low > (Number(low.min) + Number(low.max)) / 2 ? 2 : 1;
 }
@@ -225,13 +227,24 @@ ends.forEach((input, i) => input.addEventListener('input', () => {
 }));
 showRange();
 
-// One mark for each note on the slider's scale; the one being heard stands as tall as it is loud.
+// One cell for each note on the slider's scale; the one being heard fills as high as it is loud.
+// Across is pitch, up is loudness. A label stands over each C.
 const marks = new Map();
 for (let note = Number(ends[0].min); note <= Number(ends[0].max); note++) {
+  const at = (note - ends[0].min) / (ends[0].max - ends[0].min);
+  const cell = document.createElement('span');
+  cell.className = note % 12 === 0 ? 'cell octave' : 'cell';
+  cell.style.setProperty('--at', at);
   const mark = document.createElement('i');
-  mark.style.setProperty('--at', (note - ends[0].min) / (ends[0].max - ends[0].min));
+  cell.append(mark);
   marks.set(note, mark);
-  $('mic-heard').append(mark);
+  $('mic-heard').append(cell);
+  if (note % 12 === 0) {
+    const label = document.createElement('b');
+    label.textContent = noteName(note);
+    label.style.setProperty('--at', at);
+    $('mic-heard').append(label);
+  }
 }
 let lit = null;
 mic.onHeard = (note, level) => {
