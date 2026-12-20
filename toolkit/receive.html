@@ -22,7 +22,7 @@
         <div id="values"></div>
     </main>
     <script type="module">
-        import { BROKER, topicFor, loadMqtt } from './outputs/relay.js?v=26';
+        import { BROKER, topicFor, loadMqtt } from './outputs/relay.js?v=27';
         const channel = decodeURIComponent(location.hash.slice(1));
         const state = (text) => { document.getElementById('state').textContent = text; };
         document.getElementById('channel').textContent = channel;

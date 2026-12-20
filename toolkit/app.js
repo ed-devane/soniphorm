@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=26';
-import { createTilt } from './sources/tilt.js?v=26';
-import { createMic } from './sources/mic.js?v=26';
-import { noteName } from './sources/pitch.js?v=26';
-import { createCamera } from './sources/camera.js?v=26';
-import { createGps } from './sources/gps.js?v=26';
-import { createRecorder, createPlayer } from './sources/loop.js?v=26';
-import { createVoice } from './outputs/voice.js?v=26';
-import { createKeys } from './sources/keys.js?v=26';
-import { createTuner, tuning } from './sources/tuner.js?v=26';
-import { createFaders } from './sources/faders.js?v=26';
-import { createDrive, drawDrive } from './controls/drive.js?v=26';
-import { createSynth, NOTES } from './outputs/synth.js?v=26';
-import { createRelay } from './outputs/relay.js?v=26';
+import { createRouter, newRoute } from './router.js?v=27';
+import { createTilt } from './sources/tilt.js?v=27';
+import { createMic } from './sources/mic.js?v=27';
+import { noteName } from './sources/pitch.js?v=27';
+import { createCamera } from './sources/camera.js?v=27';
+import { createGps } from './sources/gps.js?v=27';
+import { createRecorder, createPlayer } from './sources/loop.js?v=27';
+import { createVoice } from './outputs/voice.js?v=27';
+import { createKeys } from './sources/keys.js?v=27';
+import { createTuner, tuning } from './sources/tuner.js?v=27';
+import { createFaders } from './sources/faders.js?v=27';
+import { createDrive, drawDrive } from './controls/drive.js?v=27';
+import { createSynth, NOTES } from './outputs/synth.js?v=27';
+import { createRelay } from './outputs/relay.js?v=27';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -58,7 +58,8 @@ const outputs = [synth, relay];
 const targetById = new Map(outputs.flatMap((o) => o.targets.map((t) => [t.id, { ...t, output: o }])));
 // A route from "All zones" becomes a route for each zone: its own note on the phone's tone or on MIDI.
 const spreadZone = (r, n) => r.to === 'synth.notes' ? { ...r, to: 'synth.note' + n }
-  : r.to === 'relay.note' ? { ...r, note: NOTES[n - 1] ?? r.note }
+  // From the route's start note: up the scale the phone plays, or one semitone for each zone.
+  : r.to === 'relay.note' ? { ...r, note: Math.min(127, r.note + (r.steps === 'semitones' ? n - 1 : (NOTES[n - 1] ?? 0) - NOTES[0])) }
   : r;
 const router = createRouter((id) => targetById.get(id)?.kind, (id, v, from, note, route) => targetById.get(id).output.set(id, v, from, note, route), spreadZone);
 
@@ -623,9 +624,15 @@ function drawPatch() {
         return wrap;
       };
       if (r.to === 'relay.note' && r.from === 'camera.zones') {
-        const each = document.createElement('span');
-        each.textContent = 'A note for each zone, from ' + noteName(NOTES[0]);
-        pick.append(each);
+        pick.append(field('Start note', 'note', 0, 127, noteName));
+        const steps = document.createElement('label');
+        steps.append('Zones go up by ');
+        const choose = document.createElement('select');
+        choose.innerHTML = '<option value="scale">scale steps</option><option value="semitones">semitones</option>';
+        choose.value = r.steps ?? 'scale';
+        choose.addEventListener('change', () => { r.steps = choose.value; changePatch(router.routes); });
+        steps.append(choose);
+        pick.append(steps);
       } else if (r.to === 'relay.note') pick.append(field('Note', 'note', 0, 127, noteName));
       if (r.to === 'relay.cc') pick.append(field('Controller', 'cc', 0, 127));
       pick.append(field('Channel', 'channel', 1, 16));
