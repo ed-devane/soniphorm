@@ -1,8 +1,8 @@
 // Camera: a grid over the picture. A zone fires when something moves inside it,
 // when the picked colour is in it, or when a fingertip is in it.
 
-import { colourMatcher, zoneColour } from './colour.js?v=11';
-import { loadFingertips } from './hands.js?v=11';
+import { colourMatcher, zoneColour } from './colour.js?v=12';
+import { loadFingertips } from './hands.js?v=12';
 
 // Share of movement (0 to 1) in each zone between two greyscale frames.
 export function zoneMovement(before, after, width, height, cols, rows) {
@@ -38,6 +38,7 @@ export function createCamera(video, canvas) {
   let running = false;
   let fingertips = null; // finds the fingers, once loaded
   let tips = [];
+  let levels = []; // the last amount sent for each zone
 
   // The chosen camera, or the back one if none is chosen or it has gone.
   async function openStream() {
@@ -99,10 +100,17 @@ export function createCamera(video, canvas) {
       video.classList.toggle('mirrored', on);
       last = null; // the previous frame faced the other way
     },
-    get signals() {
+    // Each zone gives a gate (on or off) and an amount (how much is happening in it, 0 to 1).
+    get zones() {
       return Array.from({ length: camera.cols * camera.rows },
         (_, i) => ({ id: 'camera.zone' + (i + 1), label: 'Zone ' + (i + 1) }));
     },
+    get amounts() {
+      return Array.from({ length: camera.cols * camera.rows },
+        (_, i) => ({ id: 'camera.amount' + (i + 1), label: 'Zone ' + (i + 1) + ' amount' }));
+    },
+    get signals() { return [...camera.zones, ...camera.amounts]; },
+    get meters() { return camera.amounts; }, // the amount bars show the gate too, so only they are drawn
     setGrid(cols, rows) {
       release();
       camera.cols = cols;
@@ -153,9 +161,19 @@ export function createCamera(video, canvas) {
     emit('camera.zone' + (i + 1), on ? 1 : 0);
   }
 
+  // An amount is only sent when it has moved a little, to keep the traffic down.
+  function level(i, value) {
+    const v = Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
+    if (v === (levels[i] ?? 0)) return;
+    levels[i] = v;
+    emit('camera.amount' + (i + 1), v);
+  }
+
   function release() {
     active.forEach((on, i) => { if (on) emit?.('camera.zone' + (i + 1), 0); });
+    levels.forEach((v, i) => { if (v) emit?.('camera.amount' + (i + 1), 0); });
     active = [];
+    levels = [];
   }
 
   // The frame as it is shown, shrunk, so reading it is quick.
@@ -168,7 +186,11 @@ export function createCamera(video, canvas) {
   // A zone needs this much of itself to fire, and half as much to stay on.
   function fill(amounts) {
     const need = 0.01 + (1 - camera.sensitivity) * 0.3;
-    amounts.forEach((amount, i) => set(i, !off.has(i) && amount > (active[i] ? need * 0.5 : need)));
+    amounts.forEach((amount, i) => {
+      set(i, !off.has(i) && amount > (active[i] ? need * 0.5 : need));
+      // Full at three times what it takes to switch the zone on.
+      level(i, off.has(i) ? 0 : amount / (need * 3));
+    });
   }
 
   function read() {
@@ -199,6 +221,7 @@ export function createCamera(video, canvas) {
       set(i, !off.has(i) && tips.some(({ x, y }) =>
         x * camera.cols >= col - slack && x * camera.cols < col + 1 + slack &&
         y * camera.rows >= row - slack && y * camera.rows < row + 1 + slack));
+      level(i, active[i] ? 1 : 0);
     }
   }
 
@@ -255,6 +278,7 @@ export function createCamera(video, canvas) {
     else {
       off.add(zone);
       if (active[zone]) { active[zone] = false; emit?.('camera.zone' + (zone + 1), 0); }
+      if (levels[zone]) { levels[zone] = 0; emit?.('camera.amount' + (zone + 1), 0); }
     }
     draw();
   });

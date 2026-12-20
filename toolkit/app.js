@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=11';
-import { createTilt } from './sources/tilt.js?v=11';
-import { createMic } from './sources/mic.js?v=11';
-import { noteName } from './sources/pitch.js?v=11';
-import { createCamera } from './sources/camera.js?v=11';
-import { createGps } from './sources/gps.js?v=11';
-import { createRecorder, createPlayer } from './sources/loop.js?v=11';
-import { createVoice } from './outputs/voice.js?v=11';
-import { createKeys } from './sources/keys.js?v=11';
-import { createTuner, tuning } from './sources/tuner.js?v=11';
-import { createFaders } from './sources/faders.js?v=11';
-import { createDrive, drawDrive } from './controls/drive.js?v=11';
-import { createSynth, NOTES } from './outputs/synth.js?v=11';
-import { createRelay } from './outputs/relay.js?v=11';
+import { createRouter, newRoute } from './router.js?v=12';
+import { createTilt } from './sources/tilt.js?v=12';
+import { createMic } from './sources/mic.js?v=12';
+import { noteName } from './sources/pitch.js?v=12';
+import { createCamera } from './sources/camera.js?v=12';
+import { createGps } from './sources/gps.js?v=12';
+import { createRecorder, createPlayer } from './sources/loop.js?v=12';
+import { createVoice } from './outputs/voice.js?v=12';
+import { createKeys } from './sources/keys.js?v=12';
+import { createTuner, tuning } from './sources/tuner.js?v=12';
+import { createFaders } from './sources/faders.js?v=12';
+import { createDrive, drawDrive } from './controls/drive.js?v=12';
+import { createSynth, NOTES } from './outputs/synth.js?v=12';
+import { createRelay } from './outputs/relay.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -72,7 +72,7 @@ function fillZones(routes) {
   const midi = notes.some((r) => r.to === 'relay.note');
   const sound = !midi || notes.some((r) => r.to.startsWith('synth.note'));
   const added = [];
-  for (const { id } of camera.signals) {
+  for (const { id } of camera.zones) {
     if (notes.some((r) => r.from === id)) continue;
     const i = Number(id.slice('camera.zone'.length)) - 1;
     if (sound) added.push(route(id, 'synth.note' + (i + 1)));
@@ -88,7 +88,7 @@ function fillFaders(routes) {
   return [...routes, ...added];
 }
 // A zone or fader outside the grid or row keeps its route for when it comes back, but isn't listed.
-const offGrid = (r) => (r.from.startsWith('camera.zone') && !camera.signals.some((s) => s.id === r.from))
+const offGrid = (r) => (r.from.startsWith('camera.') && !camera.signals.some((s) => s.id === r.from))
   || (r.from.startsWith('fader.') && !faders.signals.some((s) => s.id === r.from));
 
 let saved = {};
@@ -136,7 +136,7 @@ function emit(id, value, note) {
 function showMeters(source) {
   const box = $(source.id + '-meters');
   box.textContent = '';
-  for (const signal of source.signals) {
+  for (const signal of source.meters ?? source.signals) {
     const row = document.createElement('div');
     row.className = 'meter';
     row.innerHTML = `<span>${signal.label}</span><b><i></i></b>`;
