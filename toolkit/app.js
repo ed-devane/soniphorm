@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=14';
-import { createTilt } from './sources/tilt.js?v=14';
-import { createMic } from './sources/mic.js?v=14';
-import { noteName } from './sources/pitch.js?v=14';
-import { createCamera } from './sources/camera.js?v=14';
-import { createGps } from './sources/gps.js?v=14';
-import { createRecorder, createPlayer } from './sources/loop.js?v=14';
-import { createVoice } from './outputs/voice.js?v=14';
-import { createKeys } from './sources/keys.js?v=14';
-import { createTuner, tuning } from './sources/tuner.js?v=14';
-import { createFaders } from './sources/faders.js?v=14';
-import { createDrive, drawDrive } from './controls/drive.js?v=14';
-import { createSynth, NOTES } from './outputs/synth.js?v=14';
-import { createRelay } from './outputs/relay.js?v=14';
+import { createRouter, newRoute } from './router.js?v=16';
+import { createTilt } from './sources/tilt.js?v=16';
+import { createMic } from './sources/mic.js?v=16';
+import { noteName } from './sources/pitch.js?v=16';
+import { createCamera } from './sources/camera.js?v=16';
+import { createGps } from './sources/gps.js?v=16';
+import { createRecorder, createPlayer } from './sources/loop.js?v=16';
+import { createVoice } from './outputs/voice.js?v=16';
+import { createKeys } from './sources/keys.js?v=16';
+import { createTuner, tuning } from './sources/tuner.js?v=16';
+import { createFaders } from './sources/faders.js?v=16';
+import { createDrive, drawDrive } from './controls/drive.js?v=16';
+import { createSynth, NOTES } from './outputs/synth.js?v=16';
+import { createRelay } from './outputs/relay.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -248,6 +248,43 @@ for (let note = Number(ends[0].min); note <= Number(ends[0].max); note++) {
     $('mic-heard').append(label);
   }
 }
+// Press the strip to hear a note: for checking what the notes are, or that something is in tune.
+// It is only heard here, nothing is sent, and the microphone is ignored while it sounds.
+let previewing = false;
+const named = document.createElement('span');
+named.className = 'name';
+$('mic-heard').append(named);
+let pressed = null;
+function preview(event) {
+  const box = $('mic-heard').getBoundingClientRect();
+  const low = Number(ends[0].min);
+  const high = Number(ends[0].max);
+  const at = Math.min(1, Math.max(0, (event.clientX - box.left - 11) / (box.width - 22)));
+  const note = Math.round(low + at * (high - low));
+  if (note === pressed) return;
+  if (pressed !== null) marks.get(pressed).parentElement.classList.remove('press');
+  pressed = note;
+  marks.get(note).parentElement.classList.add('press');
+  named.textContent = `${noteName(note)} (${note})`;
+  keyVoice.play(note);
+}
+function stopPreview() {
+  if (!previewing) return;
+  previewing = false;
+  keyVoice.play(null);
+  if (pressed !== null) marks.get(pressed).parentElement.classList.remove('press');
+  pressed = null;
+  named.textContent = '';
+}
+$('mic-heard').addEventListener('pointerdown', (e) => {
+  $('mic-heard').setPointerCapture(e.pointerId);
+  previewing = true;
+  pressed = null;
+  preview(e);
+});
+$('mic-heard').addEventListener('pointermove', (e) => { if (previewing) preview(e); });
+$('mic-heard').addEventListener('pointerup', stopPreview);
+$('mic-heard').addEventListener('pointercancel', stopPreview);
 let lit = null;
 mic.onHeard = (note, level) => {
   const mark = marks.get(note) ?? null;
@@ -327,7 +364,7 @@ function sendNote(note) {
 }
 const player = createPlayer(sendNote);
 mic.onNote = (note) => {
-  if (player.playing || keyHeld !== null) return; // the loop or a key has the floor
+  if (player.playing || keyHeld !== null || previewing) return; // the loop, a key or a preview has the floor
   recorder?.add(note);
   sendNote(note);
 };
