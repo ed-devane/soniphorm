@@ -54,6 +54,9 @@ Many phones join one screen by QR code. Each person gets a role (a colour on the
 - Centres on the first fix, or again after "Centre here". Doesn't follow you, so panning isn't fought. Uses current Esri imagery, not the dated Wayback tiles from Carrickfin (those were picked for the tide).
 - New: `controls/realmap.js`. `sources/gps.js` gains `addZoneAt` and a `centre`, `hereLL` in `view()`.
 
+### Header (later 2026-12-21)
+- Sound on/off moved from the header into the top of the menu, so the header shows the logo and the Toolkit title on phones too (the title used to be hidden under 600 px). The sound shape row is now called Tone. `app.js?v=45`, `style.css?v=38`.
+
 ### Files changed
 `app.js`, `index.html`, `receive.html`, `style.css`, `sources/gps.js`.
 New: `capabilities.js`, `controls/gpsmap.js`, `sources/gamepad.js`, `sources/midi.js`, `sources/touch.js`, `sources/compass.js`, `tests/`, `room/`.
