@@ -1,19 +1,19 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=27';
-import { createTilt } from './sources/tilt.js?v=27';
-import { createMic } from './sources/mic.js?v=27';
-import { noteName } from './sources/pitch.js?v=27';
-import { createCamera } from './sources/camera.js?v=27';
-import { createGps } from './sources/gps.js?v=27';
-import { createRecorder, createPlayer } from './sources/loop.js?v=27';
-import { createVoice } from './outputs/voice.js?v=27';
-import { createKeys } from './sources/keys.js?v=27';
-import { createTuner, tuning } from './sources/tuner.js?v=27';
-import { createFaders } from './sources/faders.js?v=27';
-import { createDrive, drawDrive } from './controls/drive.js?v=27';
-import { createSynth, NOTES } from './outputs/synth.js?v=27';
-import { createRelay } from './outputs/relay.js?v=27';
+import { createRouter, newRoute } from './router.js?v=29';
+import { createTilt } from './sources/tilt.js?v=29';
+import { createMic } from './sources/mic.js?v=29';
+import { noteName } from './sources/pitch.js?v=29';
+import { createCamera } from './sources/camera.js?v=29';
+import { createGps } from './sources/gps.js?v=29';
+import { createRecorder, createPlayer } from './sources/loop.js?v=29';
+import { createVoice } from './outputs/voice.js?v=29';
+import { createKeys } from './sources/keys.js?v=29';
+import { createTuner, tuning } from './sources/tuner.js?v=29';
+import { createFaders } from './sources/faders.js?v=29';
+import { createDrive, drawDrive } from './controls/drive.js?v=29';
+import { createSynth, NOTES } from './outputs/synth.js?v=29';
+import { createRelay } from './outputs/relay.js?v=29';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'soniphorm-toolkit-v1';
@@ -566,11 +566,16 @@ function changePatch(routes) {
   drawPatch();
 }
 
+let zonesOpen = false; // the fold stays as it was left when the list is redrawn
 function drawPatch() {
   // Nothing to patch until an input has been started.
   $('patch').hidden = !active.size;
   const list = $('routes');
   list.textContent = '';
+  // With "All zones" in the patch, routes for single zones go in a fold of their own.
+  const hasAll = router.routes.some((r) => r.from === 'camera.zones');
+  let fold = null;
+  const single = (r) => hasAll && /^camera\.(zone|amount)\d+$/.test(r.from);
   router.routes.forEach((r, index) => {
     if (offGrid(r) || (r.from && !active.has(inputOf(r.from)))) return;
     const row = document.createElement('div');
@@ -651,7 +656,18 @@ function drawPatch() {
     row.append(when, from, then, to, remove);
     if (notePick) row.append(notePick);
     row.append(more);
-    list.append(row);
+    if (single(r)) {
+      if (!fold) {
+        fold = document.createElement('details');
+        fold.className = 'zone-fold';
+        fold.innerHTML = '<summary></summary><div></div>';
+        fold.open = zonesOpen;
+        fold.addEventListener('toggle', () => { zonesOpen = fold.open; });
+        list.append(fold);
+      }
+      fold.lastChild.append(row);
+      fold.firstChild.textContent = 'Individual zones (' + fold.lastChild.children.length + ')';
+    } else list.append(row);
   });
 }
 
