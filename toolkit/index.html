@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=32">
+    <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
     <header class="bar">
@@ -26,9 +26,11 @@
                 <button id="patch-delete" class="danger">Delete patch</button>
                 <span class="menu-hint" id="patch-status" role="status"></span>
                 <div class="menu-divider"></div>
+                <div data-needs="bluetooth">
                 <button id="bt-connect">Bluetooth MIDI: connect</button>
                 <span class="menu-hint">Straight to a Bluetooth MIDI device, such as a Smart Contact Mic, with no internet. Only the MIDI targets in the patch are sent. Needs Chrome on Android, or Bluefy on iPhone.</span>
                 <span class="menu-hint" id="bt-status" role="status"></span>
+                </div>
                 <div class="menu-divider"></div>
                 <button id="connect">Internet relay: connect</button>
                 <div class="menu-row"><span>Channel</span><input type="text" id="channel" class="menu-select" aria-label="Channel" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
@@ -87,6 +89,16 @@
                 <p class="status" id="camera-status" role="status"></p>
             </section>
             <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="tags-body">Paper tags</button></h2><button class="btn-secondary" id="tags-start">Start</button></div>
+                <div class="body closed" id="tags-body">
+                <div class="stage"><video id="tags-video" playsinline muted></video><canvas id="tags-grid"></canvas></div>
+                <p class="row"><label>Tags to look for <input type="text" id="tags-ids" value="0-3" size="10"></label> <label><input type="checkbox" id="tags-mirror"> Mirror</label> <a href="tags.html" target="_blank" rel="noopener">Print tags</a></p>
+                <div id="tags-meters"></div>
+                <p class="hint">Hold up printed tags. Each one you list gives seen, across, up, turn (half way is upright) and size (nearer is bigger). Numbers 0 to 399, up to 8 at a time. Turn jumps at the ends, like the compass heading. Tags are read from the back camera, so do not start this and the camera grid together.</p>
+                </div>
+                <p class="status" id="tags-status" role="status"></p>
+            </section>
+            <section class="card">
                 <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="keys-body">Keyboard</button></h2></div>
                 <div class="body closed" id="keys-body">
                 <div class="piano" id="piano"></div>
@@ -101,6 +113,32 @@
                 </div>
             </section>
             <section class="card">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="touch-body">XY pad</button></h2></div>
+                <div class="body closed" id="touch-body">
+                <div class="xy" id="xy"></div>
+                <p class="row"><label>Across <select id="touch-cols"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label>Down <select id="touch-rows"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label id="touch-vel-row" hidden><input type="checkbox" id="touch-vel" checked> Harder higher up</label></p>
+                <div id="touch-meters"></div>
+                <p class="hint">Up to five fingers, each giving across, up and whether it is down. Split it into segments to make a drum pad: each segment plays its own note while a finger is in it, and several fingers can play at once. With "Harder higher up", where you strike inside a segment sets how hard the note is, on the phone and on MIDI.</p>
+                </div>
+            </section>
+            <section class="card" data-needs="gamepad">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="gamepad-body">Game controller</button></h2><button class="btn-secondary" id="gamepad-start">Start</button></div>
+                <div class="body closed" id="gamepad-body">
+                <p class="row"><button class="btn-secondary" id="gamepad-learn">Learn</button></p>
+                <p class="hint">Pair the controller with this device first, then press a button on it. Tap Learn, then move a stick or press a button: a route for it is added to the patch.</p>
+                <div id="gamepad-meters"></div>
+                </div>
+                <p class="status" id="gamepad-status" role="status"></p>
+            </section>
+            <section class="card" data-needs="midi">
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="midi-body">MIDI in</button></h2><button class="btn-secondary" id="midi-start">Start</button></div>
+                <div class="body closed" id="midi-body">
+                <p class="row"><button class="btn-secondary" id="midi-learn">Learn</button></p>
+                <p class="hint">For MIDI controllers and keyboards, by USB or Bluetooth. Tap Learn, then turn a knob or play a key: a route for it is added to the patch.</p>
+                </div>
+                <p class="status" id="midi-status" role="status"></p>
+            </section>
+            <section class="card">
                 <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="drive-body">Drive remote</button></h2></div>
                 <div class="body closed" id="drive-body">
                 <p class="row"><label>Address <select id="drive-unit"></select></label> <button class="btn-secondary" id="drive-stop">Stop all</button></p>
@@ -113,9 +151,15 @@
             <section class="card">
                 <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="gps-body">GPS position</button></h2><button class="btn-secondary" id="gps-start">Start</button></div>
                 <div class="body closed" id="gps-body">
-                <p class="row"><button class="btn-secondary" id="gps-centre">Centre here</button></p>
+                <p class="row"><button class="btn-secondary" id="gps-centre">Centre here</button> <button class="btn-secondary" id="compass-zero">Zero compass here</button></p>
                 <label class="wide">Area: <span id="gps-size-text"></span> from centre to edge <input type="range" id="gps-size" min="5" max="200" step="5" value="30"></label>
                 <p class="hint">For outdoors. Readings are only good to a few metres, so give it space.</p>
+                <canvas class="map" id="gps-map" width="640" height="480" aria-label="Map of your position and zones"></canvas>
+                <h3>Zones</h3>
+                <p class="hint">Stand where a zone should be, tap Add zone here, and set its size. Each gives "inside" and a distance. Under about 10 m they will flicker, because the readings are only good to a few metres. Zones stay on this device and are not saved in patches.</p>
+                <div id="gps-zones"></div>
+                <p class="row"><button class="btn-secondary" id="gps-zone-add">Add zone here</button></p>
+                <p class="hint">The compass is read when GPS starts. Point the phone the way that should count as zero, then tap Zero compass here. Heading jumps from 1 to 0 at that point. Facing zero does not. Keep magnets, speakers and contact mics away from the phone.</p>
                 <div id="gps-meters"></div>
                 </div>
                 <p class="status" id="gps-status" role="status"></p>
@@ -144,6 +188,6 @@
         <p class="row"><button class="btn-secondary" id="add-route">Add route</button> <button class="plain" id="reset">Reset patch</button></p>
         </div>
     </main>
-    <script type="module" src="app.js?v=29"></script>
+    <script type="module" src="app.js?v=42"></script>
 </body>
 </html>

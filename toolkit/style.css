@@ -141,3 +141,19 @@ body.performing { overflow: hidden; }
     .route { grid-template-columns: 3rem minmax(0, 1fr) auto; }
     .route .to { grid-column: 2; }
 }
+
+/* XY pad */
+.xy { position: relative; height: 14rem; border: 1px solid #111111; background: #ffffff; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 0.8rem; overflow: hidden; }
+.xy i { position: absolute; width: 2.4rem; height: 2.4rem; margin: -1.2rem 0 0 -1.2rem; border-radius: 50%; background: #111111; color: #ffffff; font-style: normal; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+/* A card this browser can't use, with a note saying what to do */
+.unavailable { opacity: 0.6; }
+
+/* GPS map */
+.map { width: 100%; max-width: 420px; height: auto; border: 1px solid #111111; background: #ffffff; display: block; margin-bottom: 0.8rem; }
+.xy .cells { position: absolute; inset: 0; display: grid; pointer-events: none; }
+.xy .cells[hidden] { display: none; }
+.xy .cells b { border: 1px solid #111111; display: flex; align-items: flex-start; justify-content: flex-start; padding: 0.2rem 0.35rem; font-family: var(--mono); font-size: 0.7rem; font-weight: normal; color: #111111; }
+.xy .cells b { position: relative; isolation: isolate; background: linear-gradient(to top, #111111 calc(var(--h, 0) * 100%), transparent 0); }
+.xy .cells b span { color: #ffffff; mix-blend-mode: difference; }
+.xy .cells b.lit { border-width: 3px; padding: calc(0.2rem - 2px) calc(0.35rem - 2px); }
+.xy i { z-index: 1; }

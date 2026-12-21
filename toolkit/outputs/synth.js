@@ -33,13 +33,13 @@ export function createSynth(getContext, getOutput) {
     bright = v;
     filter?.frequency.setTargetAtTime(200 * 2 ** (v * 5), getContext().currentTime, 0.03);
   }
-  function pluck(midi) {
+  function pluck(midi, loudness = 1) {
     const c = getContext();
     const osc = c.createOscillator();
     const gain = c.createGain();
     osc.type = wave;
     osc.frequency.value = hz(midi);
-    gain.gain.setValueAtTime(0.5, c.currentTime);
+    gain.gain.setValueAtTime(0.5 * loudness, c.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.6);
     osc.connect(gain).connect(out);
     osc.start();
@@ -56,14 +56,14 @@ export function createSynth(getContext, getOutput) {
       { id: 'synth.notes', label: 'Play notes (a note for each zone)', kind: 'trigger' },
       ...NOTES.map((_, i) => ({ id: 'synth.note' + (i + 1), label: 'Play note ' + (i + 1), kind: 'trigger' })),
     ],
-    set(target, value) {
+    set(target, value, from, exact, route) {
       build();
       if (target === 'synth.pitch') {
         const t = getContext().currentTime;
         drone.frequency.setTargetAtTime(hz(48 + value * 24), t, 0.03);
         droneGain.gain.setTargetAtTime(0.25, t, 0.05);
       } else if (target === 'synth.bright') setBright(value);
-      else if (value && NOTES[Number(target.slice('synth.note'.length)) - 1]) pluck(NOTES[Number(target.slice('synth.note'.length)) - 1]);
+      else if (value && NOTES[Number(target.slice('synth.note'.length)) - 1]) pluck(NOTES[Number(target.slice('synth.note'.length)) - 1], route?.velocity ?? 1);
     },
     hush() { droneGain?.gain.setTargetAtTime(0, getContext().currentTime, 0.05); },
   };

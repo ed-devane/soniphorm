@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Room - Soniphorm Toolkit</title>
+    <link rel="icon" href="../../favicon.png">
+    <link rel="stylesheet" href="../../css/styles.css?v=5">
+    <link rel="stylesheet" href="../../css/mono.css?v=23">
+    <link rel="stylesheet" href="../style.css?v=36">
+    <link rel="stylesheet" href="room.css?v=1">
+</head>
+<body>
+    <header class="bar">
+        <a href="../../index.html" aria-label="Soniphorm home"><img src="../../images/soniphormLogo.png" alt="Soniphorm"></a>
+        <span>Toolkit room</span>
+    </header>
+    <main class="toolkit room">
+        <p class="lede">Phones scan the code and join. Each person gets a role, shown as a colour on their phone. The screen averages the people on each role and plays the result.</p>
+        <button id="start">Start the room (needed for sound)</button>
+        <p class="status" id="state" role="status"></p>
+        <div class="join-box">
+            <div id="code" aria-label="QR code to join"></div>
+            <p><a id="address" href="#"></a></p>
+            <p><strong id="count">Nobody yet</strong></p>
+        </div>
+        <h3>Roles</h3>
+        <p class="hint">Each row is a colour. The number is how many people have it. They are given out evenly. Camera roles send movement numbers only, never the picture.</p>
+        <div id="roles"></div>
+        <button class="btn-secondary" id="add-role">Add a role</button>
+        <h3>Send out</h3>
+        <button class="btn-secondary" id="connect">Send on the channel: connect</button>
+        <p class="hint">Sends the screen's MIDI and value targets as the toolkit does, on the channel named after this room, for the <a id="receive-link" href="../receive.html" target="_blank">receiving page</a> or Centipede.</p>
+        <p class="status" id="relay-status" role="status"></p>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <script type="module" src="screen.js?v=1"></script>
+</body>
+</html>

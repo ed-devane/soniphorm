@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Join the room - Soniphorm Toolkit</title>
+    <link rel="icon" href="../../favicon.png">
+    <link rel="stylesheet" href="room.css?v=1">
+</head>
+<body>
+    <main class="join">
+        <h1 id="heading">Join the room</h1>
+        <p id="status" role="status"></p>
+        <button id="start">Join</button>
+        <div id="cam-box" hidden>
+            <video id="cam-video" playsinline muted></video>
+            <canvas id="cam-grid"></canvas>
+        </div>
+    </main>
+    <script type="module" src="phone.js?v=1"></script>
+</body>
+</html>

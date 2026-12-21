@@ -129,7 +129,8 @@ export function createRelay() {
       }
       if (name.startsWith('note')) {
         const note = Number(name.slice(4));
-        message = { midi: value ? [0x90 | channel, note, 100] : [0x80 | channel, note, 0] };
+        const velocity = route?.velocity === undefined ? 100 : Math.max(1, Math.round(route.velocity * 127)); // a struck pad segment says how hard
+        message = { midi: value ? [0x90 | channel, note, velocity] : [0x80 | channel, note, 0] };
         if (value) held.add(keyOf(channel, note)); else held.delete(keyOf(channel, note));
       }
       // Values only need the latest reading; triggers and notes keep every on and off.

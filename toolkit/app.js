@@ -1,21 +1,29 @@
 // Wires the inputs, the patch and the outputs to the page.
 
-import { createRouter, newRoute } from './router.js?v=29';
+import { createRouter, newRoute } from './router.js?v=37';
 import { createTilt } from './sources/tilt.js?v=29';
 import { createMic } from './sources/mic.js?v=29';
 import { noteName } from './sources/pitch.js?v=29';
 import { createCamera } from './sources/camera.js?v=29';
-import { createGps } from './sources/gps.js?v=29';
+import { createGps } from './sources/gps.js?v=42';
+import { drawMap } from './controls/gpsmap.js?v=41';
 import { createRecorder, createPlayer } from './sources/loop.js?v=29';
 import { createVoice } from './outputs/voice.js?v=29';
 import { createKeys } from './sources/keys.js?v=29';
 import { createTuner, tuning } from './sources/tuner.js?v=29';
 import { createFaders } from './sources/faders.js?v=29';
 import { createDrive, drawDrive } from './controls/drive.js?v=29';
-import { createSynth, NOTES } from './outputs/synth.js?v=29';
-import { createRelay } from './outputs/relay.js?v=29';
+import { createSynth, NOTES } from './outputs/synth.js?v=37';
+import { createRelay } from './outputs/relay.js?v=37';
+import { createGamepad } from './sources/gamepad.js?v=42';
+import { createMidi } from './sources/midi.js?v=30';
+import { createTouch } from './sources/touch.js?v=39';
+import { createTags, parseIds } from './sources/tags.js?v=42';
+import { detect, applyAvailability } from './capabilities.js?v=30';
 
 const $ = (id) => document.getElementById(id);
+// Hides, or explains, what this browser can't do.
+applyAvailability(document, detect());
 const STORE = 'soniphorm-toolkit-v1';
 
 let context = null;
@@ -49,7 +57,11 @@ const keyboard = {
 };
 const tilt = createTilt();
 const faders = createFaders($('faders'), (id, value) => emit(id, value));
-const sources = [tilt, mic, camera, keyboard, faders, gps];
+const gamepad = createGamepad();
+const midi = createMidi();
+const touch = createTouch($('xy'), (id, value) => emit(id, value));
+const tags = createTags($('tags-video'), $('tags-grid'));
+const sources = [tilt, mic, camera, tags, keyboard, faders, touch, gamepad, midi, gps];
 const synth = createSynth(getContext, getOutput);
 const relay = createRelay();
 const voice = createVoice(getContext, getOutput);
@@ -72,6 +84,8 @@ const starter = {
   keys: () => [route('keys.note', 'relay.follow')],
   faders: () => faders.signals.map(({ id }) => route(id, 'relay.cc', { cc: 19 + Number(id.slice('fader.'.length)) })),
   gps: () => [route('gps.east', 'relay.cc', { cc: 24 }), route('gps.north', 'relay.cc', { cc: 25 })],
+  tags: () => [route('tags.across' + tags.ids[0], 'synth.pitch', { smooth: 0.3 }), route('tags.up' + tags.ids[0], 'synth.bright', { smooth: 0.3 })],
+  touch: () => touch.zones.length ? [route('touch.zones', 'synth.notes')] : [route('touch.x1', 'synth.pitch', { smooth: 0.3 }), route('touch.y1', 'synth.bright', { smooth: 0.3 })],
 };
 // Inputs that are on now. A stopped input's routes are kept but not listed.
 const active = new Set();
@@ -86,15 +100,16 @@ function introduce(id) {
 
 // Gives every zone in the grid that has no route a note of its own, on whichever
 // outputs the other zones already play: the phone, MIDI, or both.
-function fillZones(routes) {
-  const notes = routes.filter((r) => /^camera\.zone\d+$/.test(r.from));
-  if (!notes.length) return routes; // the camera isn't patched, so there is nothing to continue
+function fillZones(routes, source = camera) {
+  const prefix = source.id;
+  const notes = routes.filter((r) => new RegExp('^' + prefix + '\\.zone\\d+$').test(r.from));
+  if (!notes.length) return routes; // it isn't patched, so there is nothing to continue
   const midi = notes.some((r) => r.to === 'relay.note');
   const sound = !midi || notes.some((r) => r.to.startsWith('synth.note'));
   const added = [];
-  for (const { id } of camera.zones) {
+  for (const { id } of source.zones) {
     if (notes.some((r) => r.from === id)) continue;
-    const i = Number(id.slice('camera.zone'.length)) - 1;
+    const i = Number(id.slice((prefix + '.zone').length)) - 1;
     if (sound) added.push(route(id, 'synth.note' + (i + 1)));
     if (midi) added.push(route(id, 'relay.note', { note: NOTES[i] }));
   }
@@ -108,8 +123,11 @@ function fillFaders(routes, only) {
   return [...routes, ...added];
 }
 // A zone or fader outside the grid or row keeps its route for when it comes back, but isn't listed.
-const offGrid = (r) => (r.from.startsWith('camera.') && !camera.signals.some((s) => s.id === r.from))
-  || (r.from.startsWith('fader.') && !faders.signals.some((s) => s.id === r.from));
+const offGrid = (r) => (r.from.startsWith('touch.') && !touch.signals.some((s) => s.id === r.from))
+  || (r.from.startsWith('camera.') && !camera.signals.some((s) => s.id === r.from))
+  || (r.from.startsWith('fader.') && !faders.signals.some((s) => s.id === r.from))
+  || (r.from.startsWith('tags.') && !tags.signals.some((s) => s.id === r.from))
+  || (r.from.startsWith('gps.zone') && !gps.signals.some((s) => s.id === r.from));
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* start fresh */ }
@@ -123,8 +141,12 @@ const upToDate = (routes) => routes.map((r) => {
   return cc ? { ...r, to: 'relay.cc', cc: Number(cc[1]) } : r;
 });
 router.setRoutes(upToDate(saved.routes ?? []));
+for (const r of router.routes) midi.remember(r.from);
 camera.setGrid(saved.cols ?? 2, saved.rows ?? 2);
 faders.setCount(saved.faders ?? 4);
+tags.setIds(saved.tagIds ?? tags.ids);
+touch.setGrid(...(saved.touchGrid ?? [1, 1]));
+touch.byHeight = saved.touchVel ?? true;
 // The patch used to start with a route for every input. Take out the ones nobody changed.
 if (!saved.lazy) {
   const unchanged = (r) => {
@@ -145,9 +167,9 @@ function save() {
   try {
     localStorage.setItem(STORE, JSON.stringify(
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
-        gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
+        gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size, zones: gps.zones, compassZero: gps.compass.zero,
         a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance, sound: soundOn, wave: $('wave').value,
-        take, lazy: true, introduced: [...introduced], faders: faders.count, drive: drive.state() }));
+        touchGrid: [touch.cols, touch.rows], touchVel: touch.byHeight, tagIds: tags.ids, tagMirror: tags.mirrored, take, lazy: true, introduced: [...introduced], faders: faders.count, drive: drive.state() }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
 
@@ -155,6 +177,17 @@ function save() {
 tilt.onStill = () => {
   if (router.routes.some((r) => r.from.startsWith('tilt.') && r.to === 'synth.pitch')) synth.hush();
   for (const { id } of tilt.signals) relay.rest(id);
+};
+
+// A tag taken out of view quietens the tone.
+tags.onLost = () => {
+  if (router.routes.some((r) => r.from.startsWith('tags.') && r.to === 'synth.pitch')) synth.hush();
+};
+
+// Lifting the last finger quietens the tone, as a phone coming to rest does.
+touch.onRelease = () => {
+  if (router.routes.some((r) => r.from.startsWith('touch.') && r.to === 'synth.pitch')) synth.hush();
+  for (const { id } of touch.signals) relay.rest(id);
 };
 
 // ---- inputs -----------------------------------------------------------------
@@ -192,7 +225,7 @@ for (const fold of document.querySelectorAll('.fold')) {
     const yes = fold.getAttribute('aria-expanded') !== 'true';
     open(id, yes);
     // These have no Start button: opening one is what puts it in the patch.
-    if (id === 'keys' || id === 'faders') {
+    if (id === 'keys' || id === 'faders' || id === 'touch') {
       if (yes) { active.add(id); introduce(id); } else active.delete(id);
       drawPatch();
     }
@@ -409,6 +442,56 @@ for (const id of ['cam-cols', 'cam-rows']) {
   });
 }
 
+// Learn: the next control moved or pressed gets a route of its own, and you choose what it does.
+for (const source of [gamepad, midi]) {
+  const button = $(source.id + '-learn');
+  const note = $(source.id + '-status');
+  let waiting = false;
+  button.addEventListener('click', () => {
+    if (waiting) { source.cancelLearn(); waiting = false; button.textContent = 'Learn'; note.textContent = ''; return; }
+    if (!active.has(source.id)) { note.textContent = 'Tap Start first.'; return; }
+    waiting = true;
+    button.textContent = 'Cancel';
+    note.textContent = source === gamepad ? 'Move a stick or press a button...' : 'Turn a knob or play a key...';
+    source.learn((id) => {
+      waiting = false;
+      button.textContent = 'Learn';
+      const label = source.signals.find((s) => s.id === id)?.label ?? id;
+      note.textContent = `${label} added to the patch. Choose what it does below.`;
+      changePatch([...router.routes, route(id, '')]);
+    });
+  });
+}
+
+// ---- XY pad segments ----------------------------------------------------------
+const showTouchGrid = () => { $('touch-cols').value = touch.cols; $('touch-rows').value = touch.rows; $('touch-vel').checked = touch.byHeight; $('touch-vel-row').hidden = touch.cols * touch.rows === 1; };
+showTouchGrid();
+for (const id of ['touch-cols', 'touch-rows']) {
+  $(id).addEventListener('change', () => {
+    touch.setGrid(Number($('touch-cols').value), Number($('touch-rows').value));
+    showTouchGrid();
+    showMeters(touch);
+    // Going from one segment to several: "All segments" plays a note in each, unless it is already patched.
+    const has = router.routes.some((r) => r.from === 'touch.zones');
+    changePatch(touch.zones.length && !has ? [...router.routes, route('touch.zones', 'synth.notes')] : fillZones(router.routes, touch));
+  });
+}
+$('touch-vel').addEventListener('change', (e) => { touch.byHeight = e.target.checked; save(); });
+
+// ---- paper tags: which numbers to look for ---------------------------------
+tags.setMirror(Boolean(saved.tagMirror));
+$('tags-mirror').checked = tags.mirrored;
+$('tags-mirror').addEventListener('change', (e) => { tags.setMirror(e.target.checked); save(); });
+$('tags-ids').value = tags.ids.join(', ');
+$('tags-ids').addEventListener('change', () => {
+  const ids = parseIds($('tags-ids').value);
+  if (!ids.length) { $('tags-ids').value = tags.ids.join(', '); return; }
+  tags.setIds(ids);
+  $('tags-ids').value = ids.join(', ');
+  showMeters(tags);
+  changePatch(router.routes); // routes for tags no longer listed are kept but not shown
+});
+
 // ---- notes: key, snapping, loop and oscillator -------------------------------
 let take = saved.take ?? null; // the last Learn take, for the loop
 let recorder = null;
@@ -528,6 +611,53 @@ $('gps-size').value = gps.size;
 const showSize = () => { $('gps-size-text').textContent = gps.size + ' m'; };
 showSize();
 $('gps-size').addEventListener('input', (e) => { gps.resize(Number(e.target.value)); showSize(); save(); });
+gps.setZones(saved.zones ?? []);
+gps.compass.zero = saved.compassZero ?? 0;
+const redrawMap = () => drawMap($('gps-map'), gps.view(), gps.compass.bearing);
+gps.onMove = redrawMap;
+gps.compass.onTurn = redrawMap;
+function drawZones() {
+  const list = $('gps-zones');
+  list.textContent = '';
+  gps.zones.forEach((zone, n) => {
+    const row = document.createElement('p');
+    row.className = 'row';
+    const name = document.createElement('input');
+    Object.assign(name, { type: 'text', value: zone.name, maxLength: 16 });
+    name.setAttribute('aria-label', 'Zone name');
+    const radius = document.createElement('input');
+    Object.assign(radius, { type: 'number', min: 5, max: 500, step: 1, value: zone.radius });
+    radius.setAttribute('aria-label', 'Zone radius in metres');
+    const remove = document.createElement('button');
+    remove.className = 'plain';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove this zone');
+    const apply = (zones) => { gps.setZones(zones); zonesChanged(); };
+    name.addEventListener('change', () => apply(gps.zones.map((z, i) => (i === n ? { ...z, name: name.value.trim() } : z))));
+    radius.addEventListener('change', () => apply(gps.zones.map((z, i) => (i === n ? { ...z, radius: Number(radius.value) } : z))));
+    remove.addEventListener('click', () => apply(gps.zones.filter((_, i) => i !== n)));
+    row.append(name, radius, ' m ', remove);
+    list.append(row);
+  });
+}
+function zonesChanged() {
+  drawZones();
+  showMeters(gps);
+  drawPatch();
+  redrawMap();
+  save();
+}
+$('gps-zone-add').addEventListener('click', () => {
+  if (!gps.addZoneHere()) $('gps-status').textContent = 'Start GPS and wait for a position first. There is room for six zones.';
+  else zonesChanged();
+});
+$('compass-zero').addEventListener('click', () => {
+  if (gps.compass.degrees === null) $('gps-status').textContent = 'No compass reading yet. Start GPS and allow motion access.';
+  else { gps.compass.zeroHere(); save(); }
+});
+drawZones();
+showMeters(gps); // after the saved zones are in, so they get meters
+redrawMap();
 $('gps-centre').addEventListener('click', () => {
   if (!gps.centreHere()) $('gps-status').textContent = 'Start GPS first.';
 });
@@ -559,6 +689,7 @@ function slider(r, key, label) {
 }
 
 function changePatch(routes) {
+  for (const r of routes) midi.remember(r.from);
   relay.release();
   router.setRoutes(routes);
   synth.hush();
@@ -573,9 +704,9 @@ function drawPatch() {
   const list = $('routes');
   list.textContent = '';
   // With "All zones" in the patch, routes for single zones go in a fold of their own.
-  const hasAll = router.routes.some((r) => r.from === 'camera.zones');
+  const hasAll = router.routes.some((r) => r.from.endsWith('.zones'));
   let fold = null;
-  const single = (r) => hasAll && /^camera\.(zone|amount)\d+$/.test(r.from);
+  const single = (r) => hasAll && /^(camera|touch)\.(zone|amount)\d+$/.test(r.from);
   router.routes.forEach((r, index) => {
     if (offGrid(r) || (r.from && !active.has(inputOf(r.from)))) return;
     const row = document.createElement('div');
@@ -628,7 +759,7 @@ function drawPatch() {
         wrap.append(box, ' ', hint);
         return wrap;
       };
-      if (r.to === 'relay.note' && r.from === 'camera.zones') {
+      if (r.to === 'relay.note' && r.from.endsWith('.zones')) {
         pick.append(field('Start note', 'note', 0, 127, noteName));
         const steps = document.createElement('label');
         steps.append('Zones go up by ');
@@ -674,6 +805,8 @@ function drawPatch() {
 $('add-route').addEventListener('click', () => changePatch([...router.routes, newRoute()]));
 $('reset').addEventListener('click', () => {
   camera.setGrid(2, 2);
+  touch.setGrid(1, 1);
+  showTouchGrid();
   showGrid();
   showMeters(camera);
   faders.setCount(4);
@@ -709,7 +842,7 @@ function keepPatches() {
 // A patch is the routes and how the inputs are set up.
 const snapshot = () => JSON.parse(JSON.stringify({
   routes: router.routes, faders: faders.count, cols: camera.cols, rows: camera.rows, sense: camera.sensitivity, mirror: camera.mirrored,
-  mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance,
+  mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance, touchGrid: [touch.cols, touch.rows], touchVel: touch.byHeight,
   gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size,
 }));
 function load(patch) {
@@ -725,6 +858,10 @@ function load(patch) {
   camera.tolerance = p.tolerance ?? 0.35;
   camera.setMode(p.mode ?? 'movement');
   showMode();
+  touch.setGrid(...(p.touchGrid ?? [1, 1]));
+  touch.byHeight = p.touchVel ?? true;
+  showTouchGrid();
+  showMeters(touch);
   Object.assign(mic, { gate: p.gate, low: p.low, high: p.high });
   $('mic-gate').value = p.gate;
   mic.settle = p.settle ?? 80;

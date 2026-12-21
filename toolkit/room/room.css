@@ -1,0 +1,11 @@
+/* Room pages. The screen page also uses the toolkit's own style.css. */
+.join-box { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+#code svg { width: min(60vw, 320px); height: auto; background: #fff; }
+.role { display: grid; grid-template-columns: auto 2rem minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; border-bottom: 1px solid var(--border); padding: 0.6rem 0; font-size: 0.85rem; }
+.role .dot { width: 1rem; height: 1rem; border-radius: 50%; }
+body:has(.join) { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+.join { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; text-align: center; color: #000; }
+.join button { font-size: 1.2rem; padding: 0.8rem 2rem; }
+#cam-box { position: relative; width: min(70vw, 260px); }
+#cam-box video, #cam-box canvas { width: 100%; display: block; }
+#cam-box canvas { position: absolute; inset: 0; height: 100%; }
