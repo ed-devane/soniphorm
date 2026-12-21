@@ -5,8 +5,9 @@ import { createTilt } from './sources/tilt.js?v=29';
 import { createMic } from './sources/mic.js?v=29';
 import { noteName } from './sources/pitch.js?v=29';
 import { createCamera } from './sources/camera.js?v=29';
-import { createGps } from './sources/gps.js?v=42';
-import { drawMap } from './controls/gpsmap.js?v=41';
+import { createGps } from './sources/gps.js?v=43';
+import { drawMap } from './controls/gpsmap.js?v=43';
+import { createRealMap } from './controls/realmap.js?v=43';
 import { createRecorder, createPlayer } from './sources/loop.js?v=29';
 import { createVoice } from './outputs/voice.js?v=29';
 import { createKeys } from './sources/keys.js?v=29';
@@ -169,7 +170,7 @@ function save() {
       { routes: router.routes, cols: camera.cols, rows: camera.rows, channel: $('channel').value,
         gate: mic.gate, low: mic.low, high: mic.high, settle: mic.settle, size: gps.size, zones: gps.zones, compassZero: gps.compass.zero,
         a4: keyVoice.a4, octave: keys.octave, sense: camera.sensitivity, mirror: camera.mirrored, device: camera.deviceId, mode: camera.mode, colour: camera.colour, tolerance: camera.tolerance, sound: soundOn, wave: $('wave').value,
-        touchGrid: [touch.cols, touch.rows], touchVel: touch.byHeight, tagIds: tags.ids, tagMirror: tags.mirrored, take, lazy: true, introduced: [...introduced], faders: faders.count, drive: drive.state() }));
+        touchGrid: [touch.cols, touch.rows], touchVel: touch.byHeight, mapView, tagIds: tags.ids, tagMirror: tags.mirrored, take, lazy: true, introduced: [...introduced], faders: faders.count, drive: drive.state() }));
   } catch { /* private browsing: the patch just isn't kept */ }
 }
 
@@ -613,7 +614,41 @@ showSize();
 $('gps-size').addEventListener('input', (e) => { gps.resize(Number(e.target.value)); showSize(); save(); });
 gps.setZones(saved.zones ?? []);
 gps.compass.zero = saved.compassZero ?? 0;
-const redrawMap = () => drawMap($('gps-map'), gps.view(), gps.compass.bearing);
+// The map: the plain diagram, or (if chosen) a real satellite or street map once there is a position.
+let mapView = saved.mapView === 'satellite' ? 'satellite' : 'diagram';
+let loadingMap = false;
+$('gps-view').checked = mapView !== 'diagram';
+const realMap = createRealMap($('gps-real'), $('gps-dial'), (lat, lon) => {
+  if (!gps.addZoneAt(lat, lon)) $('gps-status').textContent = 'There is room for six zones.';
+  else zonesChanged();
+});
+function redrawMap() {
+  const view = gps.view();
+  // A saved choice of real map is only loaded once there is a position to show.
+  if (mapView !== 'diagram' && view && !realMap.ready && !loadingMap) { loadingMap = true; chooseMap(mapView).finally(() => { loadingMap = false; }); }
+  const real = mapView !== 'diagram' && view && realMap.ready;
+  $('gps-map').hidden = real;
+  $('gps-real').hidden = !real;
+  $('gps-real-hint').hidden = mapView === 'diagram';
+  if (!real) $('gps-dial').hidden = true;
+  if (real) realMap.update(view, gps.compass.bearing);
+  else drawMap($('gps-map'), view, gps.compass.bearing);
+}
+async function chooseMap(kind) {
+  mapView = kind;
+  $('gps-view').checked = kind !== 'diagram';
+  if (kind !== 'diagram') {
+    $('gps-real').hidden = false; // Leaflet needs a visible box to measure
+    try { await realMap.show(kind); } catch (error) {
+      $('gps-status').textContent = error.message + ' Showing the diagram.';
+      mapView = 'diagram';
+      $('gps-view').checked = false;
+    }
+  }
+  redrawMap();
+  save();
+}
+$('gps-view').addEventListener('change', (e) => chooseMap(e.target.checked ? 'satellite' : 'diagram'));
 gps.onMove = redrawMap;
 gps.compass.onTurn = redrawMap;
 function drawZones() {
@@ -660,6 +695,7 @@ showMeters(gps); // after the saved zones are in, so they get meters
 redrawMap();
 $('gps-centre').addEventListener('click', () => {
   if (!gps.centreHere()) $('gps-status').textContent = 'Start GPS first.';
+  else realMap.forget();
 });
 
 // ---- patch ------------------------------------------------------------------

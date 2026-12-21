@@ -39,7 +39,7 @@ Many phones join one screen by QR code. Each person gets a role (a colour on the
 - `router.js` now spreads `touch.zones` as well as `camera.zones`, and a struck segment fires at any strength (ignores the route threshold). `room/screen.js` shares the router, synth and relay, so those got the same version bumps.
 - With segments the pad gives only segment signals (no finger across/up/down), so a drum pad never also plays a gliding tone. No segments gives the continuous finger signals as before. The starter patch follows. Default is no segments.
 - Segment readout is on the pad itself: each segment fills from the bottom with its live height and gets a heavier border while held. No meter bars with segments.
-- Cache-busting: `app.js?v=42`, `style.css?v=36`.
+- Cache-busting: `app.js?v=44`, `style.css?v=37`.
 
 ### Compass on the GPS map (added later 2026-12-21)
 - A small dial in the map's top-right corner (N, E, S, W; needle points the way the phone faces), shown whenever the compass has a reading, also before the first GPS fix. The line out from your dot now uses the true heading too (before it was counted from the zero you set). The `gps.heading` signal still counts from zero.
@@ -47,6 +47,12 @@ Many phones join one screen by QR code. Each person gets a role (a colour on the
 
 ### Fewer bars (later 2026-12-21)
 - Meter bars cut to a minimum: GPS shows 3 (west to east, south to north, distance), game controller shows the 4 sticks (no button bars), Paper tags shows none (the picture outlines seen tags), XY segments show on the pad. Signals are all still in the patch picker.
+
+### Real map option on the GPS card (later 2026-12-21)
+- **Satellite map** tickbox (off by default, saved): off is the offline diagram, on is Esri World Imagery. Street map (OpenStreetMap) is built in `realmap.js` but has no control. Leaflet 1.9.4 is loaded from cdnjs and the tiles come from the internet, only once a real map is chosen and there is a position. Shows you (dark dot, white ring), each zone as a circle (fills when you are inside), the area square, and the compass dial. Failure to load falls back to the diagram with a note.
+- Press and hold (right-click on desktop) on the map to put a zone there. Zones can't be dragged yet. Name and size are edited in the zones list as before.
+- Centres on the first fix, or again after "Centre here". Doesn't follow you, so panning isn't fought. Uses current Esri imagery, not the dated Wayback tiles from Carrickfin (those were picked for the tide).
+- New: `controls/realmap.js`. `sources/gps.js` gains `addZoneAt` and a `centre`, `hereLL` in `view()`.
 
 ### Files changed
 `app.js`, `index.html`, `receive.html`, `style.css`, `sources/gps.js`.

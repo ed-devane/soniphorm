@@ -157,3 +157,10 @@ body.performing { overflow: hidden; }
 .xy .cells b span { color: #ffffff; mix-blend-mode: difference; }
 .xy .cells b.lit { border-width: 3px; padding: calc(0.2rem - 2px) calc(0.35rem - 2px); }
 .xy i { z-index: 1; }
+.mapbox { position: relative; max-width: 420px; margin-bottom: 0.8rem; }
+.mapbox .map { margin-bottom: 0; }
+.realmap { width: 100%; height: 22rem; border: 1px solid #111111; }
+.realmap[hidden], .dial[hidden] { display: none; }
+.dial { position: absolute; top: 0.4rem; right: 0.4rem; width: 5.5rem; height: 5.5rem; z-index: 500; pointer-events: none; }
+.zone-tip { background: transparent; border: 0; box-shadow: none; color: #ffffff; font-weight: bold; text-shadow: 0 0 3px #000000, 0 0 3px #000000; }
+.zone-tip::before { display: none; }

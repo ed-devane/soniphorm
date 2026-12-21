@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=36">
+    <link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
     <header class="bar">
@@ -154,7 +154,9 @@
                 <p class="row"><button class="btn-secondary" id="gps-centre">Centre here</button> <button class="btn-secondary" id="compass-zero">Zero compass here</button></p>
                 <label class="wide">Area: <span id="gps-size-text"></span> from centre to edge <input type="range" id="gps-size" min="5" max="200" step="5" value="30"></label>
                 <p class="hint">For outdoors. Readings are only good to a few metres, so give it space.</p>
-                <canvas class="map" id="gps-map" width="640" height="480" aria-label="Map of your position and zones"></canvas>
+                <p class="row"><label><input type="checkbox" id="gps-view"> Satellite map</label></p>
+                <div class="mapbox"><canvas class="map" id="gps-map" width="640" height="480" aria-label="Map of your position and zones"></canvas><div id="gps-real" class="realmap" hidden></div><canvas id="gps-dial" class="dial" hidden aria-label="Compass"></canvas></div>
+                <p class="hint" id="gps-real-hint" hidden>The satellite map is fetched from the internet, which shows roughly where you are to the map servers. On the map, press and hold (or right-click) to put a zone there.</p>
                 <h3>Zones</h3>
                 <p class="hint">Stand where a zone should be, tap Add zone here, and set its size. Each gives "inside" and a distance. Under about 10 m they will flicker, because the readings are only good to a few metres. Zones stay on this device and are not saved in patches.</p>
                 <div id="gps-zones"></div>
@@ -188,6 +190,6 @@
         <p class="row"><button class="btn-secondary" id="add-route">Add route</button> <button class="plain" id="reset">Reset patch</button></p>
         </div>
     </main>
-    <script type="module" src="app.js?v=42"></script>
+    <script type="module" src="app.js?v=44"></script>
 </body>
 </html>

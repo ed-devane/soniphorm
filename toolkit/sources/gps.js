@@ -111,13 +111,19 @@ export function createGps() {
       gps.setZones([...zones, { name: 'Zone ' + (zones.length + 1), latitude: latest.latitude, longitude: latest.longitude, radius }]);
       return true;
     },
+    // A zone at a chosen place, such as one picked on the map. False if there are too many.
+    addZoneAt(latitude, longitude, radius = 10) {
+      if (zones.length >= MAX_ZONES) return false;
+      gps.setZones([...zones, { name: 'Zone ' + (zones.length + 1), latitude, longitude, radius }]);
+      return true;
+    },
     // Where things are now, in metres from the centre, for drawing.
     view() {
       if (!centre) return null;
       const there = smooth ? metresFrom(centre, smooth) : null;
       return {
-        size: gps.size, here: there, heading: compass.degrees,
-        zones: zones.map((z, n) => ({ name: z.name, radius: z.radius, at: metresFrom(centre, z), inside: inside[n] })),
+        size: gps.size, here: there, centre, hereLL: smooth,
+        zones: zones.map((z, n) => ({ name: z.name, latitude: z.latitude, longitude: z.longitude, radius: z.radius, at: metresFrom(centre, z), inside: inside[n] })),
       };
     },
     start(send, { status }) {

@@ -2,7 +2,7 @@
 // North is up. The centre is in the middle.
 
 // A small compass dial in the corner: north at the top, the needle points the way the phone faces.
-function drawDial(ctx, w, heading) {
+export function drawDial(ctx, w, heading) {
   const cx = w - 66;
   const cy = 66;
   const r = 44;
