@@ -55,7 +55,13 @@ Many phones join one screen by QR code. Each person gets a role (a colour on the
 - New: `controls/realmap.js`. `sources/gps.js` gains `addZoneAt` and a `centre`, `hereLL` in `view()`.
 
 ### Header (later 2026-12-21)
-- Sound on/off moved from the header into the top of the menu, so the header shows the logo and the Toolkit title on phones too (the title used to be hidden under 600 px). The sound shape row is now called Tone. `app.js?v=45`, `style.css?v=38`.
+- Sound on/off moved from the header into the top of the menu, so the header shows the logo and the Toolkit title on phones too (the title used to be hidden under 600 px). The sound shape row is now called Tone. `app.js?v=45`, `style.css?v=39`.
+
+### USB MIDI out (later 2026-12-21)
+- Menu: **USB MIDI out: connect**. Lists the MIDI outputs the browser can see (Web MIDI) and sends the patch's MIDI notes (with velocity) and controllers to the chosen one, as well as to the relay and Bluetooth. If there is one output it is used straight away, if several a Port picker appears. Note-offs go out on disconnect.
+- Aimed at Android: plug the phone into a computer, choose MIDI in the USB notification, connect. The computer should see the phone as a class-compliant MIDI device, so a DAW needs no loopMIDI and no internet. **Not tried on a real phone.** Whether Chrome on Android lists the phone's own USB port as a Web MIDI output is the open question.
+- Hidden on browsers with no Web MIDI (same `data-needs="midi"` as MIDI in). Only MIDI targets are sent, not the generic A to D values.
+- `app.js?v=46`, `outputs/relay.js?v=46`, `style.css?v=39`. Test added (14 passing).
 
 ### Files changed
 `app.js`, `index.html`, `receive.html`, `style.css`, `sources/gps.js`.

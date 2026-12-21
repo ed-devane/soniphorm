@@ -15,7 +15,7 @@ import { createTuner, tuning } from './sources/tuner.js?v=29';
 import { createFaders } from './sources/faders.js?v=29';
 import { createDrive, drawDrive } from './controls/drive.js?v=29';
 import { createSynth, NOTES } from './outputs/synth.js?v=37';
-import { createRelay } from './outputs/relay.js?v=37';
+import { createRelay } from './outputs/relay.js?v=46';
 import { createGamepad } from './sources/gamepad.js?v=42';
 import { createMidi } from './sources/midi.js?v=30';
 import { createTouch } from './sources/touch.js?v=39';
@@ -996,6 +996,37 @@ $('bt-connect').addEventListener('click', async () => {
     showBluetooth(error.name === 'NotFoundError' ? '' : 'Could not connect: ' + error.message);
   }
   $('bt-connect').disabled = false;
+});
+
+// USB MIDI out: a cable to a computer, or any other MIDI output the browser can see.
+const showUsb = (text = '') => {
+  $('usb-connect').textContent = relay.usb ? 'USB MIDI out: disconnect' : 'USB MIDI out: connect';
+  $('usb-status').textContent = text || (relay.usb ? 'Sending to ' + relay.usb + '.' : '');
+  if (!relay.usb) $('usb-choose').hidden = true;
+};
+relay.onUsbLost = () => showUsb('The USB MIDI port went away. Check the cable and USB mode, then connect again.');
+$('usb-connect').addEventListener('click', async () => {
+  if (relay.usb) { relay.disconnectUsb(); return showUsb(); }
+  $('usb-connect').disabled = true;
+  try {
+    const { access, outputs } = await relay.usbOutputs();
+    if (!outputs.length) showUsb('No MIDI port found. On Android, pull down the USB notification and choose MIDI first.');
+    else if (outputs.length === 1) { relay.useUsb(access, outputs[0]); showUsb(); }
+    else {
+      // More than one: pick which. The phone's own port to the computer is usually named for USB or the phone.
+      const list = $('usb-port');
+      list.textContent = '';
+      for (const o of outputs) list.append(new Option(o.name || o.id, o.id));
+      $('usb-choose').hidden = false;
+      const pick = () => { relay.useUsb(access, outputs.find((o) => o.id === list.value)); showUsb(); };
+      list.onchange = () => { relay.disconnectUsb(); pick(); };
+      showUsb('Choose a port.');
+      pick();
+    }
+  } catch (error) {
+    showUsb('Could not connect: ' + error.message);
+  }
+  $('usb-connect').disabled = false;
 });
 
 // ---- faders and the Drive remote --------------------------------------------

@@ -159,3 +159,4 @@ body.performing { overflow: hidden; }
 .dial { position: absolute; top: 0.4rem; right: 0.4rem; width: 5.5rem; height: 5.5rem; z-index: 500; pointer-events: none; }
 .zone-tip { background: transparent; border: 0; box-shadow: none; color: #ffffff; font-weight: bold; text-shadow: 0 0 3px #000000, 0 0 3px #000000; }
 .zone-tip::before { display: none; }
+.menu-row[hidden] { display: none; }

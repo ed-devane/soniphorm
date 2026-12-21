@@ -132,3 +132,22 @@ test('a struck segment fires at any strength and carries it as velocity; "All se
   router.emit('touch.zone3', 0);
   assert.deepEqual(got, [['synth.note3', 1, 0.2], ['synth.note3', 0, undefined]]);
 });
+
+import { createRelay } from '../outputs/relay.js';
+
+test('USB MIDI out: notes and controllers go to the chosen port, with velocity; values do not', async () => {
+  const sent = [];
+  const output = { id: 'p1', name: 'Android USB Peripheral Port', state: 'connected', send: (bytes) => sent.push([...bytes]) };
+  const access = { onstatechange: null };
+  const relay = createRelay();
+  relay.useUsb(access, output);
+  assert.equal(relay.usb, 'Android USB Peripheral Port');
+  relay.set('relay.note', 1, 'touch.zone1', undefined, { note: 60, channel: 1, velocity: 0.5 });
+  relay.set('relay.cc', 0.5, 'tilt.roll', undefined, { cc: 20, channel: 1 });
+  relay.set('relay.valueA', 0.7, 'tilt.pitch', undefined, {});
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual(sent, [[0x90, 60, 64], [0xb0, 20, 64]]);
+  relay.disconnectUsb(); // ends the note that is still on
+  assert.deepEqual(sent.at(-1), [0x80, 60, 0]);
+  assert.equal(relay.usb, '');
+});

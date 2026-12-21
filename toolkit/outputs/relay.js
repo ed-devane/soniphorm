@@ -1,4 +1,5 @@
-// Sends values to other devices through a free public MQTT broker.
+// Sends values to other devices: through a free public MQTT broker, to a Bluetooth MIDI device,
+// or out of a USB MIDI port (on an Android phone, the cable to a computer).
 
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const topicFor = (channel) => 'soniphorm/toolkit/' + channel;
@@ -30,14 +31,16 @@ export function createRelay() {
 
   let ble = null; // the Bluetooth MIDI device, once connected: { device, char }
   let bleQueue = Promise.resolve(); // writes go one after another, so none is lost
-  const live = () => Boolean(client?.connected || ble);
+  let usb = null; // a Web MIDI output, once chosen: { access, output }
+  const live = () => Boolean(client?.connected || ble || usb);
 
   function startTimer() { timer ??= setInterval(flush, 50); }
   function stopTimer() { if (!live()) { clearInterval(timer); timer = null; } }
 
-  // A message goes to the internet relay and, if it is MIDI, to the Bluetooth device.
+  // A message goes to the internet relay and, if it is MIDI, to the Bluetooth device and the USB port.
   function publish(message) {
     if (client?.connected) client.publish(topic, JSON.stringify(message), { qos: 0 });
+    if (usb && message.midi) { try { usb.output.send(message.midi); } catch { /* unplugged: the state change says so */ } }
     if (ble && message.midi) {
       const packet = new Uint8Array([0x80, 0x80, ...message.midi]); // two timestamp bytes, then the message
       const { char } = ble;
@@ -181,6 +184,35 @@ export function createRelay() {
       });
       ble = { device, char };
       startTimer();
+    },
+    // USB MIDI out: any MIDI output this browser can see. On an Android phone in USB MIDI mode,
+    // that is the cable to the computer, which then sees the phone as a MIDI device.
+    get usb() { return usb?.output.name || ''; },
+    onUsbLost: () => {},
+    async usbOutputs() {
+      if (!navigator.requestMIDIAccess) throw new Error('This browser cannot use MIDI.');
+      const access = await navigator.requestMIDIAccess();
+      return { access, outputs: [...access.outputs.values()].filter((o) => o.state !== 'disconnected') };
+    },
+    useUsb(access, output) {
+      usb = { access, output };
+      access.onstatechange = (e) => {
+        if (e.port.id !== usb?.output.id || e.port.state !== 'disconnected') return;
+        usb = null;
+        held.clear();
+        following.clear();
+        waiting.clear();
+        stopTimer();
+        relay.onUsbLost();
+      };
+      startTimer();
+    },
+    disconnectUsb() {
+      if (!usb) return;
+      endNotes();
+      usb.access.onstatechange = null;
+      usb = null;
+      stopTimer();
     },
     disconnectBluetooth() {
       if (!ble) return;

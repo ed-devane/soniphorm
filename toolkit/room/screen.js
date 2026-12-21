@@ -7,7 +7,7 @@ import { readReading } from './message.js?v=1';
 import { createRoom } from './people.js?v=1';
 import { createRouter, newRoute } from '../router.js?v=37';
 import { createSynth } from '../outputs/synth.js?v=37';
-import { createRelay } from '../outputs/relay.js?v=37';
+import { createRelay } from '../outputs/relay.js?v=46';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'soniphorm-toolkit-room-' + SETTINGS.ROUND;

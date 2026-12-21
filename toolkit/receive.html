@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
     <header class="bar">
@@ -22,7 +22,7 @@
         <div id="values"></div>
     </main>
     <script type="module">
-        import { BROKER, topicFor, loadMqtt } from './outputs/relay.js?v=29';
+        import { BROKER, topicFor, loadMqtt } from './outputs/relay.js?v=46';
         const channel = decodeURIComponent(location.hash.slice(1));
         const state = (text) => { document.getElementById('state').textContent = text; };
         document.getElementById('channel').textContent = channel;
