@@ -1,6 +1,7 @@
 // Sends values to other devices: through a free public MQTT broker, to a Bluetooth MIDI device,
 // or out of a USB MIDI port (on an Android phone, the cable to a computer).
 
+import { every } from '../clock.js?v=109';
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const topicFor = (channel) => 'soniphorm/toolkit/' + channel;
 const NAMES = ['A', 'B', 'C', 'D'];
@@ -34,13 +35,18 @@ export function createRelay() {
   let usb = null; // a Web MIDI output, once chosen: { access, output }
   const live = () => Boolean(client?.connected || ble || usb);
 
-  function startTimer() { timer ??= setInterval(flush, 50); }
-  function stopTimer() { if (!live()) { clearInterval(timer); timer = null; } }
+  function startTimer() { timer ??= every(50, flush); }
+  function stopTimer() { if (!live()) { timer?.(); timer = null; } }
 
   // A message goes to the internet relay and, if it is MIDI, to the Bluetooth device and the USB port.
   function publish(message) {
     if (client?.connected) client.publish(topic, JSON.stringify(message), { qos: 0 });
-    if (usb && message.midi) { try { usb.output.send(message.midi); } catch { /* unplugged: the state change says so */ } }
+    if (usb && message.midi) {
+      try { usb.output.send(message.midi); } catch (error) {
+        // Say so once, rather than for every message that follows.
+        if (!usb.failed) { usb.failed = true; relay.onUsbError(error.message || String(error)); }
+      }
+    }
     if (ble && message.midi) {
       const packet = new Uint8Array([0x80, 0x80, ...message.midi]); // two timestamp bytes, then the message
       const { char } = ble;
@@ -111,7 +117,7 @@ export function createRelay() {
       { id: 'relay.note', label: 'MIDI note', kind: 'trigger' }, // which note and channel are set on each route
     ],
     set(target, value, from, exact, route) {
-      if (!live()) return;
+      if (!live() || relay.solo) return;
       let name = target.slice('relay.'.length);
       const channel = Math.min(16, Math.max(1, Number(route?.channel) || 1)) - 1;
       if (name === 'follow') {
@@ -146,11 +152,24 @@ export function createRelay() {
       if (!live()) return false;
       const [status, note, velocity] = bytes;
       const on = (status & 0xf0) === 0x90 && velocity > 0;
+      if (on && relay.solo) return false;
       const off = (status & 0xf0) === 0x80 || ((status & 0xf0) === 0x90 && !velocity);
       if (on) held.add(keyOf(status & 15, note));
       else if (off) held.delete(keyOf(status & 15, note));
       publish({ midi: bytes });
       return true;
+    },
+    // While a controller is being mapped, only what is forced through gets sent.
+    solo: false,
+    get connected() { return live(); },
+    // A MIDI controller from 0 to 1, sent with the other values, latest wins.
+    control(channel, number, value, force) {
+      if (!live() || (relay.solo && !force)) return;
+      const level = Math.round(value * 127);
+      const slot = 'cc' + number + '@' + channel;
+      if (lastCC.get(slot) === level) return;
+      lastCC.set(slot, level);
+      waiting.set(slot, [{ midi: [0xb0 | channel, number, level] }]);
     },
     rest(from) { gliding.delete(from); if (live()) follow(from, 0); }, // let go of one input's note
     release() { if (live()) endNotes(); }, // lets go of every note
@@ -189,6 +208,7 @@ export function createRelay() {
     // that is the cable to the computer, which then sees the phone as a MIDI device.
     get usb() { return usb?.output.name || ''; },
     onUsbLost: () => {},
+    onUsbError: () => {}, // told once when the port refuses a message
     async usbOutputs() {
       if (!navigator.requestMIDIAccess) throw new Error('This browser cannot use MIDI.');
       const access = await navigator.requestMIDIAccess();

@@ -8,7 +8,7 @@
     <link rel="icon" href="../favicon.png">
     <link rel="stylesheet" href="../css/styles.css?v=5">
     <link rel="stylesheet" href="../css/mono.css?v=23">
-    <link rel="stylesheet" href="style.css?v=39">
+    <link rel="stylesheet" href="style.css?v=104">
 </head>
 <body>
     <header class="bar">
@@ -17,11 +17,12 @@
         <div class="menu-wrap">
             <button id="menu-btn" class="icon-btn" title="Menu" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu">&#9776;</button>
             <div class="context-menu" id="menu" hidden>
-                <button id="sound">Sound on</button>
+                <button id="sound" aria-pressed="true">Sound</button>
                 <div class="menu-row"><span>Tone</span><select id="wave" class="menu-select" aria-label="Tone"><option value="triangle">Soft</option><option value="sine">Pure</option><option value="square">Hollow</option><option value="sawtooth">Bright</option></select></div>
                 <div class="menu-divider"></div>
                 <div class="menu-row"><span>Patch</span><select id="patches" class="menu-select" aria-label="Saved patches"></select></div>
                 <div class="menu-row"><span>Name</span><input type="text" id="patch-name" class="menu-select" placeholder="Patch name" aria-label="Patch name"></div>
+                <button id="reset">New patch</button>
                 <button id="patch-save">Save patch</button>
                 <button id="patch-delete" class="danger">Delete patch</button>
                 <span class="menu-hint" id="patch-status" role="status"></span>
@@ -33,9 +34,9 @@
                 </div>
                 <div class="menu-divider"></div>
                 <div data-needs="midi">
-                <button id="usb-connect">USB MIDI out: connect</button>
-                <div class="menu-row" id="usb-choose" hidden><span>Port</span><select id="usb-port" class="menu-select" aria-label="USB MIDI port"></select></div>
-                <span class="menu-hint">On Android, plug the phone into the computer, pull down the notification about USB and choose MIDI, then connect here. The computer sees the phone as a MIDI device. Only the MIDI targets in the patch are sent.</span>
+                <button id="usb-connect">MIDI out: connect</button>
+                <div class="menu-row" id="usb-choose" hidden><span>Port</span><select id="usb-port" class="menu-select" aria-label="MIDI port"></select></div>
+                <span class="menu-hint">On a computer, make a virtual port first (loopMIDI on Windows, IAC Driver on a Mac). On Android, plug into the computer and choose MIDI in the USB notification. A USB MIDI device works too.</span>
                 <span class="menu-hint" id="usb-status" role="status"></span>
                 </div>
                 <div class="menu-divider"></div>
@@ -79,15 +80,36 @@
                 <p class="status" id="mic-status" role="status"></p>
             </section>
             <section class="card">
-                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="camera-body">Camera grid</button></h2><button class="btn-secondary" id="camera-start">Start</button></div>
+                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="camera-body">Vision</button></h2><button class="btn-secondary" id="camera-start">Start</button></div>
                 <div class="body closed" id="camera-body">
-                <div class="stage" id="cam-stage"><video id="cam-video" playsinline muted></video><canvas id="cam-grid"></canvas><button class="btn-secondary cam-exit" id="cam-exit" hidden>Exit full screen</button></div>
-                <p class="row"><button class="btn-secondary" id="cam-full">Full screen</button></p>
-                <p class="row"><label>Camera <select id="cam-device" disabled><option value="">Tap Start</option></select></label></p>
-                <p class="row"><label>Across <select id="cam-cols"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label>Down <select id="cam-rows"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label><input type="checkbox" id="cam-mirror"> Mirror</label></p>
-                <p class="row"><label>Fire on <select id="cam-mode"><option value="movement">Movement</option><option value="colour">Colour</option><option value="finger">Fingertip</option></select></label></p>
+                <p class="row" id="cam-source-row"><label>Picture from <select id="cam-from"><option value="camera">Camera</option><option value="file">Video file</option><option value="link">YouTube or Instagram link</option><option value="tab">Another tab</option></select></label> <span id="cam-device-row"><label>Camera <select id="cam-device" disabled><option value="">Tap Start</option></select></label></span></p>
+                <p class="row" id="cam-file-row" hidden><input type="file" id="cam-file" accept="video/*" aria-label="Video file"></p>
+                <div id="cam-link-row" hidden>
+                    <label class="wide">Link <input type="url" id="cam-link" placeholder="Paste a link"></label>
+                    <p class="hint">Paste a link and it starts. Allow sharing this tab when asked.</p>
+                </div>
+                <p class="row" id="cam-reload-row" hidden><button class="btn-secondary" id="cam-reload">Reload reel</button></p>
+                <p class="row" id="cam-touch-row" hidden><label><input type="checkbox" id="cam-touch"> Taps go to the video (off: zones and colour picking)</label></p>
+                <p class="row"><button class="btn-secondary" id="cam-select" aria-pressed="false">Crop</button></p>
+                <p class="hint" id="cam-draw-hint" hidden>Drag from one corner of the part you want to the other.</p>
+                <div class="stage" id="cam-stage"><video id="cam-video" playsinline muted></video><div id="cam-embed" hidden></div><canvas id="cam-grid"></canvas><button class="cam-full" id="cam-full" title="Full screen" aria-label="Full screen">⛶</button><button class="btn-secondary cam-exit" id="cam-exit" hidden>Exit full screen</button></div>
+                <p class="hint" id="cam-sound-hint" hidden>Instagram's sound can't be muted from here. For a silent reel that loops by itself, play it in its own tab, right-click that tab and choose Mute site, then pick Another tab above.</p>
+                <div id="cam-loop" hidden>
+                    <p class="row"><button class="btn-secondary" id="cam-play">Play or pause</button></p>
+                    <label class="wide">Loop from <input type="range" id="cam-from-time" min="0" max="1" step="0.001" value="0"></label>
+                    <label class="wide">Loop to <input type="range" id="cam-to-time" min="0" max="1" step="0.001" value="1"></label>
+                </div>
+                <p class="row"><label class="cam-zones">Across <select id="cam-cols"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label class="cam-zones">Down <select id="cam-rows"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <label id="cam-mirror-row"><input type="checkbox" id="cam-mirror"> Mirror</label></p>
+                <p class="row"><label>Fire on <select id="cam-mode"><option value="movement">Movement</option><option value="colour">Colour</option><option value="finger">Fingertip</option><option value="body">Body</option><option value="tags">Paper tags</option></select></label></p>
+                <div id="cam-body-parts" hidden>
+                    <p class="row parts"><label><input type="checkbox" value="leftArm"> Left arm</label> <label><input type="checkbox" value="rightArm"> Right arm</label> <label><input type="checkbox" value="leftLeg"> Left leg</label> <label><input type="checkbox" value="rightLeg"> Right leg</label> <label><input type="checkbox" value="head"> Head</label></p>
+                    <p class="row"><label><input type="checkbox" id="cam-hide"> Hide video</label></p>
+                    <p class="row" id="cam-record"><span>Record loop</span> <button class="btn-secondary" data-loop="1" aria-pressed="false" aria-label="Record loop 1">1</button> <button class="btn-secondary" data-loop="2" aria-pressed="false" aria-label="Record loop 2">2</button> <button class="btn-secondary" data-loop="3" aria-pressed="false" aria-label="Record loop 3">3</button> <button class="btn-secondary" data-loop="4" aria-pressed="false" aria-label="Record loop 4">4</button></p>
+                    <p class="hint">Left and right are the dancer's own. Nothing plays until you add a route under Patch, further down.</p>
+                </div>
+                <p class="row" id="cam-tags" hidden><label>Tags <input type="text" id="tags-ids" value="0-3" size="10"></label> <a href="tags.html" target="_blank" rel="noopener">Print tags</a></p>
                 <div id="cam-colour" hidden>
-                    <p class="row"><span class="swatch" id="cam-swatch"></span><span class="hint">Tap the picture to pick a colour.</span></p>
+                    <p class="row"><span class="swatch" id="cam-swatch"></span><button class="btn-secondary" id="cam-pick">Pick colour</button><span class="hint">Tap Pick colour, then tap the picture.</span></p>
                     <label class="wide">Tolerance <input type="range" id="cam-tolerance" min="0" max="1" step="0.01" value="0.35"></label>
                 </div>
                 <label class="wide" id="cam-sense-row">Sensitivity <input type="range" id="cam-sense" min="0" max="1" step="0.01" value="0.7"></label>
@@ -95,21 +117,14 @@
                 </div>
                 <p class="status" id="camera-status" role="status"></p>
             </section>
-            <section class="card">
-                <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="tags-body">Paper tags</button></h2><button class="btn-secondary" id="tags-start">Start</button></div>
-                <div class="body closed" id="tags-body">
-                <div class="stage"><video id="tags-video" playsinline muted></video><canvas id="tags-grid"></canvas></div>
-                <p class="row"><label>Tags to look for <input type="text" id="tags-ids" value="0-3" size="10"></label> <label><input type="checkbox" id="tags-mirror"> Mirror</label> <a href="tags.html" target="_blank" rel="noopener">Print tags</a></p>
-                <div id="tags-meters"></div>
-                <p class="hint">Hold up printed tags. Each one you list gives seen, across, up, turn (half way is upright) and size (nearer is bigger). Numbers 0 to 399, up to 8 at a time. Turn jumps at the ends, like the compass heading. Tags are read from the back camera, so do not start this and the camera grid together.</p>
-                </div>
-                <p class="status" id="tags-status" role="status"></p>
-            </section>
+            <section class="card" id="loops" hidden></section>
             <section class="card">
                 <div class="card-head"><h2><button class="fold" aria-expanded="false" aria-controls="keys-body">Keyboard</button></h2></div>
                 <div class="body closed" id="keys-body">
+                <div class="pt-choice" id="keys-view" role="group" aria-label="Keyboard kind" hidden><button type="button" id="keys-piano" aria-pressed="true">Piano</button><button type="button" id="keys-qwerty" aria-pressed="false">QWERTY</button></div>
+                <div id="qwerty" hidden></div>
                 <div class="piano" id="piano"></div>
-                <div class="octave"><button class="btn-secondary" id="octave-down" aria-label="Octave down">&#8592;</button> <span id="octave-text"></span> <button class="btn-secondary" id="octave-up" aria-label="Octave up">&#8594;</button></div>
+                <div class="octave" id="octave"><button class="btn-secondary" id="octave-down" aria-label="Octave down">&#8592;</button> <span id="octave-text"></span> <button class="btn-secondary" id="octave-up" aria-label="Octave up">&#8594;</button></div>
                 </div>
             </section>
             <section class="card">
@@ -133,7 +148,7 @@
                 <div class="body closed" id="gamepad-body">
                 <p class="row"><button class="btn-secondary" id="gamepad-learn">Learn</button></p>
                 <p class="hint">Pair the controller with this device first, then press a button on it. Tap Learn, then move a stick or press a button: a route for it is added to the patch.</p>
-                <div id="gamepad-meters"></div>
+                <div id="gamepad-view"></div>
                 </div>
                 <p class="status" id="gamepad-status" role="status"></p>
             </section>
@@ -192,11 +207,13 @@
         </div>
 
         <div id="patch" hidden>
-        <h3>Patch</h3>
+        <div class="pt-top"><h3>Patch</h3><div class="pt-choice" role="group" aria-label="Patch view"><button type="button" id="view-nodes" aria-pressed="true">Nodes</button><button type="button" id="view-list" aria-pressed="false">List</button></div></div>
+        <p class="status" id="voice-why" role="status"></p>
+        <div id="patcher"></div>
         <div id="routes"></div>
-        <p class="row"><button class="btn-secondary" id="add-route">Add route</button> <button class="plain" id="reset">Reset patch</button></p>
+        <p class="row"><button class="btn-secondary" id="add-route" hidden>Add route</button></p>
         </div>
     </main>
-    <script type="module" src="app.js?v=46"></script>
+    <script type="module" src="app.js?v=110"></script>
 </body>
 </html>

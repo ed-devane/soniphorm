@@ -1,5 +1,67 @@
 # Toolkit changelog
 
+## 2026-12-23
+
+Not committed or pushed.
+
+- Each Voice has an Octave setting, two down to two up.
+- Loops and MIDI now carry on when the browser is behind another program or in a background tab (they are timed by a background worker).
+- The MIDI out port is remembered and connected again when the page opens (not if you disconnected it). The line above the patch says where a Voice's MIDI is going.
+- MIDI out no longer picks Windows' built-in synth by default when another port is there.
+- Voices have three new sockets for playing the patch live: Note from and Range from move that cable to another movement (a button steps, a fader or stick sweeps), and Steps sets how many notes Note is split into.
+- Pausing a loop now quietens only the Voices it feeds, not all of them.
+- A line above the patch says why each Voice is or isn't sounding.
+- Fixed: a Voice could stay silent after re-recording a loop. A socket fed by a limb the new loop didn't have kept the old value (often Loudness at nothing); it now goes back to its normal setting.
+- Body loops: two faders under each. Speed now runs both ways, stopped in the middle and normal speed by default (it replaces the Reverse button; mapped speed and reverse controls still work). Part picks a start and end, and dragging between them slides the selection along at the same length.
+- Game controller drawing: what a control is patched to now shows when you point at it, not under every control, so names no longer overlap. The thick outline still marks patched controls.
+- **Voice** (new output): one sound with sockets for Note, Range, Tone, Length, Loudness and Open. Note splits a movement into steps (2 to 24, pentatonic, major, minor or all notes) and plays each one crossed, both ways, rolling a fast move; or glides. Range shifts the notes an octave either way; Open lets it sound only past a point. The Tone and Play note outputs are still there.
+- **Up to four voices** (+ Voice), each with its own sound and MIDI channel. **From**: the live body or a loop; the same cables play either. **Out**: here, MIDI or both (notes, and CC 102 range, 74 tone, 103 length, 11 loudness). **Map** sends one controller only, with a slider, for MIDI mapping. Glide goes out over MIDI as steps. New `controls/voicebar.js`.
+- "USB MIDI out" in the menu is now "MIDI out", with a line about loopMIDI.
+- Later cache-busting: `app.js`, `router.js`, `relay.js`, `instrument.js`, `voicebar.js`, `patcher.js`, `style.css` at `?v=97`. MIDI checked against a stand-in port, not Ableton.
+- **Sound** (test tone) and the 16 **Play note** outputs are gone from the patch. The Voice has a **Strike** socket instead: each cable plays its own note, and All zones gives each zone one. Old routes are converted (tone pitch to Note on glide, brightness to Tone, notes to Strike). `outputs/synth.js` is still used by the room screen. `?v=98`.
+- Fixed: several cables into Note queued notes ever further into the future, so the Voice fell silent. The queue is now capped at 0.3 s, and a new cable into Note, Range, Tone, Length or Loudness replaces the old one. `?v=99`.
+- A loop shows only what it holds: the limbs tracked and seen while recording are drawn (with the trunk), and the patch lists only movements and hits that have data. `?v=100`.
+- Tested with faders in hidden Chrome. Not tested: body movement, sound by ear, phones.
+- Cache-busting: `app.js?v=96`, `patcher.js?v=96`, `instrument.js?v=96`.
+
+## 2026-12-22
+
+Not committed or pushed.
+
+### Video sources for the camera grid
+- **Picture from**: camera, video file, YouTube or Instagram link, or another tab. New `sources/video.js` and `controls/picture.js`.
+- Loop from/to and play/pause for files and YouTube. The jump back is not counted as movement.
+- Links: the player is shown under the grid and captured from the toolkit's own tab (Element Capture, so the grid is not in the picture). Chrome and Edge on a computer only. Crop button: shows the whole picture, drag one box, it crops on release (every source). Whole picture undoes it. The picture is drawn on the canvas (link players are scaled instead), and on screens 900 px and wider it can be wider than its card. Choosing a source or pasting a link starts it.
+- The source choice is not saved. Loop points and the last link are.
+- Tested in hidden Chrome: video file works; a YouTube link works when started first. Started after a video file, the capture sent no picture (now gives up with a message). Not known whether that happens in a normal window.
+- Cropping tested on a video file and a YouTube link in hidden Chrome. Not tested: a real camera since the picture moved to the canvas, Instagram, another tab, loop sliders, phones, the room phone page.
+- Cache-busting: `app.js?v=55`, `style.css?v=55`, `camera.js?v=55` (also in `room/phone.js`).
+
+### Body tracking
+- **Fire on: Body**: left and right arm, left and right leg, head, each with continuous signals and hits (MediaPipe Pose, "full" model, one person). Measured against the body, so position in the frame doesn't matter. New `sources/pose.js`; `router.js` treats body hits like pad strikes (strength becomes velocity).
+- Trial page `pose-test.html` for one arm with live readouts.
+- Tested on a moving photo in hidden Chrome (tracking, skeleton, patch list). Not tested: playing notes from body hits, legs and head on real movement, phones.
+- `app.js?v=61`, `camera.js?v=61`, `router.js?v=61`.
+- Joint angles at all three joints of each limb (shoulder, elbow, wrist; hip, knee, ankle). Body adds no routes by itself.
+- **Linked routes** (any input): Settings, Link to, then Only while, Scale, or Shift. In `router.js`. Unit tested; not tried by playing.
+- Latest cache-busting: `app.js?v=65`, `router.js?v=65`, `camera.js?v=64`, `pose.js?v=64`.
+- **Body loop**: Hide video, Record, loop at a quarter to four times; `Dancer loop: speed` patch target. New `sources/take.js`. Takes are not saved. Each panel can Reverse; `loop.record`, `loop.reverse*` and `loop.speed*` can be patched from MIDI.
+- **Game controller**: reads the controller last touched (not just the first listed), up to 10 axes and 24 buttons, and says what is moving. Tested with a made-up controller only.
+- Cache-busting now `app.js?v=68`, `camera.js?v=68`, `gamepad.js?v=68`.
+- **Controller drawing** (`controls/padview.js`): live, tap a control to add a route, and a one-time set-up for pads with no standard layout (remembered by name). Cross pads on a hat axis become four signals. Tested with a made-up pad only. `app.js?v=71`.
+- **Four loops** (`controls/loops.js`, `sources/figure.js`): replaces the single body loop. Each take keeps small JPEG copies of the picture (480 px, up to 60 s), has its own signals (`loops.l1.*`), speed, video switch; Lock to first, Restart all, full screen of recorded loops only. Takes are not saved. Tested with a moving photo in hidden Chrome. `app.js?v=82`.
+- **Column patcher** (`controls/patcher.js`): the patch as inputs, outputs and cables; tap or (mouse) drag to connect; one settings panel per cable, including links. Nodes/List switch, same routes. Tested in hidden Chrome at desktop and phone width. `app.js?v=85`.
+- **Vision** (was Camera grid): Paper tags is now a Fire on choice inside it, so tags work from any picture source and crop; the Paper tags card is gone. Loop targets show only with Vision on or a loop recorded; New patch in the menu; top bar fixed. `app.js?v=90`.
+- **QWERTY** (`controls/qwerty.js`): Keyboard card switches between Piano and the computer keyboard, offered only with a mouse/trackpad or after a physical key is typed. Each key used becomes a signal. `app.js?v=91`.
+
+- **Link removed**: no second-signal Only while / Scale / Shift, in either view or the router; saved links are dropped. `app.js?v=92`.
+
+- Threshold, smoothing and direction are offered only for signals that vary (`isSwitch` in router.js). `app.js?v=93`.
+
+- No dots on cables: an underlined name at either end opens its settings; panel only where there is something to set. Play note routes can choose their note (`route.plays`). `app.js?v=94`.
+
+- A record button and a `loop.recordN` target for each loop (old `loop.record` becomes loop 1). `app.js?v=95`.
+
 ## 2026-12-21
 
 Nothing from this session is committed or pushed. Nothing has been tried on a real phone, controller or MIDI device. Tested in desktop Chrome only (with a faked GPS position) and with Node unit tests.

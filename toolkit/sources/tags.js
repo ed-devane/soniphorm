@@ -37,8 +37,7 @@ const KINDS = [
   ['seen', 'seen'], ['across', 'across'], ['up', 'up'], ['turn', 'turn'], ['size', 'size'],
 ];
 
-export function createTags(video, canvas) {
-  let stream = null;
+export function createTags() {
   let worker = null;
   let running = false;
   let busy = false;
@@ -55,8 +54,7 @@ export function createTags(video, canvas) {
     id: 'tags',
     name: 'Paper tags',
     ids: [0, 1, 2, 3],
-    mirrored: false,
-    setMirror(on) { tags.mirrored = on; video.classList.toggle('mirrored', on); },
+    mirrored: false, // whether the picture is shown flipped
     get signals() {
       return tags.ids.flatMap((n) => KINDS.map(([kind, word]) => ({ id: `tags.${kind}${n}`, label: `Tag ${n} ${word}` })));
     },
@@ -66,56 +64,58 @@ export function createTags(video, canvas) {
       release();
       tags.ids = ids;
     },
-    async start(send, { status: say }) {
+    // Vision calls these: open when it starts following tags, look with each frame, close after.
+    open(send, say) {
+      if (running) return;
       emit = send;
       status = say;
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('No camera here (needs https)');
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
-      });
-      video.srcObject = stream;
-      await video.play();
       worker = new Worker(new URL('../tags/tagReader.worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = (e) => { busy = false; found(e.data.tags); next(); };
+      worker.onmessage = (e) => { busy = false; found(e.data.tags); };
       worker.onerror = () => status('The tag reader did not load.');
       running = true;
       busy = false;
       timer = setInterval(check, 100);
       status('Looking for tags...');
-      next();
     },
-    stop() {
+    close() {
+      if (!running) return;
       running = false;
       clearInterval(timer);
-      worker?.terminate();
+      worker.terminate();
       worker = null;
-      stream?.getTracks().forEach((t) => t.stop());
-      stream = null;
-      video.srcObject = null;
       release();
       shown = [];
-      draw();
     },
-  };
-
-  // Wait for a new picture, read it, and only then ask for another.
-  function next() {
-    if (!running || busy) return;
-    const go = () => {
-      if (!running || busy) return;
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-      if (!w || video.readyState < 2) return next();
-      if (grab.width !== w) { grab.width = w; grab.height = h; }
-      pen.drawImage(video, 0, 0, w, h);
-      const image = pen.getImageData(0, 0, w, h);
+    // Reads the part [x, y, w, h] of the video, in its own pixels, unless still busy with the last.
+    look(video, x, y, w, h) {
+      if (!running || busy || !w || !h) return;
+      const scale = Math.min(1, 1280 / Math.max(w, h));
+      const width = Math.round(w * scale);
+      const height = Math.round(h * scale);
+      if (grab.width !== width || grab.height !== height) { grab.width = width; grab.height = height; }
+      pen.drawImage(video, x, y, w, h, 0, 0, width, height);
+      const image = pen.getImageData(0, 0, width, height);
       busy = true;
       frameId++;
-      worker.postMessage({ id: frameId, width: w, height: h, buffer: image.data.buffer }, [image.data.buffer]);
-    };
-    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(go);
-    else setTimeout(go, 30);
-  }
+      worker.postMessage({ id: frameId, width, height, buffer: image.data.buffer }, [image.data.buffer]);
+    },
+    // Outlines the tags in view on a picture of the given size.
+    draw(g, width, height, dot) {
+      g.lineWidth = 3 * dot;
+      g.font = `${20 * dot}px monospace`;
+      for (const tag of shown) {
+        const mine = tags.ids.includes(tag.id);
+        const flip = (x) => (tags.mirrored ? 1 - x : x) * width;
+        g.strokeStyle = mine ? '#ff3b30' : '#ffffff';
+        g.beginPath();
+        tag.corners.forEach(([x, y], i) => (i ? g.lineTo(flip(x), y * height) : g.moveTo(flip(x), y * height)));
+        g.closePath();
+        g.stroke();
+        g.fillStyle = mine ? '#ff3b30' : '#ffffff';
+        g.fillText(String(tag.id), flip(tag.x) - 8 * dot, tag.y * height + 7 * dot);
+      }
+    },
+  };
 
   function send(n, kind, value) {
     const s = state.get(n);
@@ -141,7 +141,6 @@ export function createTags(video, canvas) {
     }
     const seen = list.filter((t) => tags.ids.includes(t.id)).map((t) => t.id);
     status(seen.length ? 'Seeing tag ' + seen.join(', ') : list.length ? `Tag ${list.map((t) => t.id).join(', ')} seen, not in your list.` : 'No tag seen. Hold one up, flat to the camera.');
-    draw();
   }
 
   // A tag unseen for a moment goes quiet: its gate closes and its amounts go to nothing.
@@ -159,25 +158,6 @@ export function createTags(video, canvas) {
       for (const [kind] of KINDS) if (s.sent[kind]) emit(`tags.${kind}${n}`, 0);
     }
     state.clear();
-  }
-
-  function draw() {
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    const g = canvas.getContext('2d');
-    g.lineWidth = 3;
-    g.font = '24px monospace';
-    for (const tag of shown) {
-      const mine = tags.ids.includes(tag.id);
-      g.strokeStyle = mine ? '#ffffff' : 'rgba(255,255,255,0.4)';
-      g.beginPath();
-      const flip = (x) => (tags.mirrored ? 1 - x : x) * canvas.width;
-      tag.corners.forEach(([x, y], i) => (i ? g.lineTo(flip(x), y * canvas.height) : g.moveTo(flip(x), y * canvas.height)));
-      g.closePath();
-      g.stroke();
-      g.fillStyle = '#ffffff';
-      g.fillText(String(tag.id), flip(tag.x) - 10, tag.y * canvas.height + 8);
-    }
   }
 
   return tags;

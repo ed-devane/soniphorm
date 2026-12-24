@@ -5,9 +5,9 @@ import { COLOURS, DEFAULT_ROLES, MAX_ROLES, SETTINGS, SIGNALS, isCode, randomCod
 import { openLink } from './link.js?v=1';
 import { readReading } from './message.js?v=1';
 import { createRoom } from './people.js?v=1';
-import { createRouter, newRoute } from '../router.js?v=37';
-import { createSynth } from '../outputs/synth.js?v=37';
-import { createRelay } from '../outputs/relay.js?v=46';
+import { createRouter, newRoute } from '../router.js?v=93';
+import { createSynth } from '../outputs/synth.js?v=94';
+import { createRelay } from '../outputs/relay.js?v=48';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'soniphorm-toolkit-room-' + SETTINGS.ROUND;

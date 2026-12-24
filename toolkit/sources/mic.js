@@ -2,6 +2,7 @@
 // reported while the gate is open and it falls inside the chosen range.
 
 import { detectPitch, createNoteTracker } from './pitch.js?v=29';
+import { every } from '../clock.js?v=109';
 
 export function createMic(getContext) {
   let stream = null;
@@ -38,7 +39,7 @@ export function createMic(getContext) {
       const track = createNoteTracker(2);
       const trackHeard = createNoteTracker(2);
 
-      timer = setInterval(() => {
+      timer = every(40, () => {
         analyser.getFloatTimeDomainData(samples);
         const found = detectPitch(samples, context.sampleRate,
           { MIN_HZ: 65, MAX_HZ: 1100, MIN_LEVEL: 0.01, CONFIDENCE: 0.8 });
@@ -51,10 +52,10 @@ export function createMic(getContext) {
         const need = Math.max(1, Math.round(mic.settle / 40)); // readings are 40 ms apart
         // Silence is taken sooner, so long smoothing doesn't leave notes hanging.
         mic.onNote(track(wanted, wanted === null ? Math.min(3, need) : need));
-      }, 40);
+      });
     },
     stop() {
-      clearInterval(timer);
+      timer?.();
       mic.onHeard(null, 0);
       mic.onNote(null);
       source?.disconnect();

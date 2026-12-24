@@ -63,7 +63,7 @@ export function createSynth(getContext, getOutput) {
         drone.frequency.setTargetAtTime(hz(48 + value * 24), t, 0.03);
         droneGain.gain.setTargetAtTime(0.25, t, 0.05);
       } else if (target === 'synth.bright') setBright(value);
-      else if (value && NOTES[Number(target.slice('synth.note'.length)) - 1]) pluck(NOTES[Number(target.slice('synth.note'.length)) - 1], route?.velocity ?? 1);
+      else if (value && NOTES[Number(target.slice('synth.note'.length)) - 1]) pluck(route?.plays ?? NOTES[Number(target.slice('synth.note'.length)) - 1], route?.velocity ?? 1); // plays: a note chosen for this route
     },
     hush() { droneGain?.gain.setTargetAtTime(0, getContext().currentTime, 0.05); },
   };

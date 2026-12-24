@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Arm tracking test</title>
+<style>
+body { font: 15px system-ui, sans-serif; margin: 16px; color: #111; }
+.top { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+button, select { font: inherit; padding: 6px 10px; }
+.main { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+canvas { background: #111; max-width: min(100%, calc(100vw - 340px)); max-height: 82vh; cursor: crosshair; touch-action: none; }
+aside { width: 280px; }
+.bar { display: grid; grid-template-columns: 70px 1fr 40px; gap: 8px; align-items: center; margin: 6px 0; }
+.bar b { height: 14px; border: 1px solid #111; }
+.bar i { display: block; height: 100%; width: 0; background: #111; }
+.events { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.events span { border: 1px solid #111; padding: 8px 10px; min-width: 70px; text-align: center; }
+.events span.on { background: #111; color: #fff; }
+</style>
+</head>
+<body>
+<h1>Arm tracking test</h1>
+<div class="top">
+  <button id="tab">Share a tab</button>
+  <label>or a video file <input type="file" id="file" accept="video/*"></label>
+  <label>Arm <select id="arm"><option value="left">Dancer's left</option><option value="right">Dancer's right</option></select></label>
+  <label>Model <select id="model"><option value="lite">Fast</option><option value="full" selected>Better</option><option value="heavy">Best (slow)</option></select></label>
+  <button id="whole">Whole picture</button>
+</div>
+<p id="status">Share the tab with the reel, then drag a box round the dancing if it is small in the picture.</p>
+<div class="main">
+  <canvas id="view" width="640" height="360"></canvas>
+  <aside>
+    <div id="bars"></div>
+    <div class="events" id="events"></div>
+    <p id="stats"></p>
+  </aside>
+</div>
+<video id="video" muted playsinline hidden></video>
+<script type="module" src="pose-test.js?v=64"></script>
+</body>
+</html>

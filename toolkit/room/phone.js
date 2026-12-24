@@ -5,7 +5,7 @@ import { COLOURS, CAMERA_GRID, SETTINGS, isCode, isId, randomCode, sourceOf } fr
 import { openLink } from './link.js?v=1';
 import { writeReading } from './message.js?v=1';
 import { createTilt } from '../sources/tilt.js?v=29';
-import { createCamera } from '../sources/camera.js?v=29';
+import { createCamera } from '../sources/camera.js?v=90';
 
 const element = (id) => document.getElementById(id);
 const say = (text) => { element('status').textContent = text; };

@@ -139,8 +139,8 @@ export function createTouch(pad, send) {
     },
     get signals() {
       const fingers = Array.from({ length: MAX_FINGERS }, (_, i) => [
-        { id: `touch.x${i + 1}`, label: `Finger ${i + 1} across` },
-        { id: `touch.y${i + 1}`, label: `Finger ${i + 1} up` },
+        { id: `touch.x${i + 1}`, label: `Finger ${i + 1} across (x axis)` },
+        { id: `touch.y${i + 1}`, label: `Finger ${i + 1} up (y axis)` },
         { id: `touch.on${i + 1}`, label: `Finger ${i + 1} down` },
       ]).flat();
       return touch.zones.length ? [{ id: 'touch.zones', label: 'All segments' }, ...touch.zones, ...touch.amounts] : fingers;
