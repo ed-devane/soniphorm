@@ -1,5 +1,5 @@
 // The way actually walked: through the points of the route in order, bending round corners by itself to stay inside the walls.
-import { K, Z } from './spaces.js';
+import { K, RAD, Z } from './spaces.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function clear(geo, a, b) {
@@ -89,4 +89,73 @@ function walk(s) {
 const walkPath = (s) => walk(s).pts;
 // a route point dropped outside the walls slides to the nearest place inside
 const keepInside = (s, i, p) => (i > 0 ? reach(spaceOf(s.parts)[1], s.route[0], p) || p : p);
-export { walk, walkPath, keepInside };
+
+// ---- where the mic and the source may stand: inside the space, or in the open air in front of an open end
+const OUT = 20; // metres they may go out of an open end
+// the middle of each open end, just inside it
+const mouths = (parts) =>
+  parts.flatMap((p) =>
+    ['room', 'corridor', 'tunnel', 'wedge'].includes(p.type)
+      ? [['near', -1], ['far', 1]]
+          .filter(([k]) => (p.open || {})[k])
+          .map(([, e]) => [p.x + e * (p.l / 2 - 0.05) * Math.cos(p.rot * RAD), p.y + e * (p.l / 2 - 0.05) * Math.sin(p.rot * RAD)])
+      : [],
+  );
+function standing(s, p) {
+  const geo = spaceOf(s.parts)[1].geo,
+    solid = s.parts.filter((q) => q.type !== 'wall');
+  // nothing closes the space in: only walls, or a wall standing outdoors
+  if (!solid.length || s.parts.some((q) => q.type === 'wall' && !indoors(geo, [q.x, q.y]))) return p;
+  const M = mouths(solid),
+    fine = (q) => roomy(geo, q) || (!indoors(geo, q) && M.some((m) => dist(m, q) <= OUT + 0.01 && clear(geo, m, q)));
+  if (fine(p)) return p;
+  let best = null,
+    least = Infinity;
+  const offer = (q) => {
+    if (dist(p, q) < least && fine(q)) {
+      least = dist(p, q);
+      best = q;
+    }
+  };
+  for (const q of solid) {
+    // the nearest place in this part: straight in from its edge
+    const c = Math.cos(q.rot * RAD),
+      n = Math.sin(q.rot * RAD),
+      x = (p[0] - q.x) * c + (p[1] - q.y) * n,
+      y = -(p[0] - q.x) * n + (p[1] - q.y) * c,
+      round = q.type === 'round' || q.type === 'dome',
+      lim = Math.max(0, q.l / 2 - 0.31),
+      ax = round ? 0 : Math.max(-lim, Math.min(lim, x)), // heading for the middle, or for the middle line
+      far = (round ? Math.hypot(x, y) : Math.abs(y)) || 1,
+      ux = round ? x / far : 0,
+      uy = y / far;
+    for (let r = Math.min(far, Math.max(q.l, q.w) / 2); ; r = Math.max(0, r - 0.05)) {
+      const X = ax + ux * r,
+        Y = uy * r,
+        w = [q.x + X * c - Y * n, q.y + X * n + Y * c];
+      if (roomy(geo, w)) {
+        offer(w);
+        break;
+      }
+      if (!r) break;
+    }
+  }
+  for (const m of M) {
+    const d = dist(m, p),
+      k = Math.min(1, OUT / d);
+    offer([m[0] + (p[0] - m[0]) * k, m[1] + (p[1] - m[1]) * k]);
+  }
+  return best ? best.map((v) => Math.round(v * 100) / 100) : p;
+}
+// after the space has changed: bring in a mic or source that was left outside
+function bringIn(s) {
+  const geo = spaceOf(s.parts)[1].geo,
+    settle = (p) => (indoors(geo, p) ? p : standing(s, p)); // close to a wall is fine here
+  const a = settle(s.src);
+  if (a !== s.src) {
+    s.src = a;
+    s.route[0] = [...a];
+  }
+  if (!s.carry) s.lis = settle(s.lis);
+}
+export { walk, walkPath, keepInside, standing, bringIn };

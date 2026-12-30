@@ -4,7 +4,7 @@ import { $, K, RAD, Z, clamp, snap } from './spaces.js';
 import { startAtSource, norm, pat, hist, mark, part } from './state.js';
 import { V, geo, cam, proj, floor, rebuild, redraw, here, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, panel, syncRot, syncMic } from './panels.js';
-import { walk, keepInside } from './path.js';
+import { walk, keepInside, standing } from './path.js';
 import { changed, aim, levels } from './audio.js';
 
 const ptr = new Map();
@@ -114,6 +114,7 @@ $('c0').addEventListener('pointerdown', (e) => {
     moved: false,
     pan: e.shiftKey || e.button === 2,
     t: [V.tx, V.ty],
+    was: { src: [...app.scene.src], lis: [...app.scene.lis] },
   };
 });
 $('c0').addEventListener('pointermove', (e) => {
@@ -157,6 +158,12 @@ $('c0').addEventListener('pointermove', (e) => {
     }
     return redraw();
   }
+  if (drag.k === 'pull' || drag.k === 'part') {
+    // a wall may push the mic and source along; they go back if it does
+    app.scene.src = [...drag.was.src];
+    app.scene.lis = [...drag.was.lis];
+    startAtSource(app.scene);
+  }
   if (drag.k === 'pull') {
     drag.say = pull(drag, x, y);
     rebuild();
@@ -181,11 +188,11 @@ $('c0').addEventListener('pointermove', (e) => {
     app.scene.maz = norm((Math.atan2(f[1] - b[1], f[0] - b[0]) - (app.scene.carry ? here().a : 0)) / RAD);
     syncMic();
   } else if (drag.k === 'route') {
-    app.scene.route[drag.i] = keepInside(app.scene, drag.i, g);
-    if (!drag.i) app.scene.src = [...g];
+    app.scene.route[drag.i] = drag.i ? keepInside(app.scene, drag.i, g) : standing(app.scene, g);
+    if (!drag.i) app.scene.src = [...app.scene.route[0]];
   }
   else {
-    app.scene[drag.k] = g;
+    app.scene[drag.k] = standing(app.scene, g);
     if (drag.k === 'src') startAtSource(app.scene);
     if (drag.k === 'lis' && app.scene.carry) {
       setCarry(false);

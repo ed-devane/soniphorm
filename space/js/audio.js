@@ -6,7 +6,7 @@ import { geo, here } from './view.js';
 import { rlen, along, nowBox, makeProfile, drawProfile } from './route.js';
 import { synthSound } from './sounds.js';
 import { drawResp } from './graph.js';
-import { walkPath } from './path.js';
+import { walkPath, bringIn } from './path.js';
 import { pathTo, farGain, farTone, active } from './distance.js';
 import { rReady } from './render.js';
 
@@ -78,6 +78,7 @@ let deb = 0,
 // is every place on the route worked out, for the space as it is now?
 const settled = () => !waiting && seq.kind === 'walk' && seq.n > 0 && seq.ir.size === seq.n;
 function changed() {
+  bringIn(app.scene);
   autoAim(app.scene);
   save();
   if (app.mode === 'walk') {
