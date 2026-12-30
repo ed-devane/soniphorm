@@ -1,0 +1,643 @@
+// The wireframe: turns the scene into lines, hides or blurs what is behind, draws markers and handles.
+import { app } from './app.js';
+import { $, K, RAD, Z, clamp, snap } from './spaces.js';
+import { norm, pat, mpat, micAz, part } from './state.js';
+import { drag } from './edit.js';
+import { m1 } from './controls.js';
+import { along } from './route.js';
+
+const V = { yaw: -62, pitch: 46, s: 12, tx: 0, ty: 0, W: 800, H: 500 };
+// the space on screen: your design, or the one chosen in Render
+const shown = () => app.preview || app.scene;
+let geo = null,
+  edges = [];
+const cam = () => {
+  const a = V.yaw * RAD,
+    e = V.pitch * RAD;
+  return { ca: Math.cos(a), sa: Math.sin(a), ce: Math.cos(e), se: Math.sin(e) };
+};
+const proj = (c, x, y, z) => {
+  x -= V.tx;
+  y -= V.ty;
+  return [V.W / 2 + V.s * (-c.sa * x + c.ca * y), V.H / 2 - V.s * (-c.se * (c.ca * x + c.sa * y) + c.ce * z)];
+};
+const floor = (sx, sy, z) => {
+  const c = cam(),
+    X = (sx - V.W / 2) / V.s,
+    Y = -(sy - V.H / 2) / V.s,
+    q = (c.ce * z - Y) / c.se;
+  return [-c.sa * X + c.ca * q + V.tx, c.ca * X + c.sa * q + V.ty];
+};
+function outline(p) {
+  // floor plan of a part, exact points on its surface
+  const l = p.l / 2,
+    w = p.w / 2,
+    o = [],
+    k = [];
+  if (p.type === 'round' || p.type === 'dome') {
+    for (let i = 0; i <= 64; i++) o.push([l * Math.cos((i * Math.PI) / 32), l * Math.sin((i * Math.PI) / 32)]);
+    return { o, k: p.type === 'round' ? [4, 12, 20, 28, 36, 44, 52, 60] : [] };
+  }
+  if (p.type === 'wedge')
+    return {
+      o: [
+        [-l, -p.w2 / 2],
+        [l, -w],
+        [l, w],
+        [-l, p.w2 / 2],
+        [-l, -p.w2 / 2],
+      ],
+      k: [0, 1, 2, 3],
+    };
+  if (p.type === 'wall')
+    return {
+      o: [
+        [-l, 0],
+        [l, 0],
+      ],
+      k: [0, 1],
+    };
+  const r = p.type === 'tunnel' ? 0 : Math.min(p.r, l, w);
+  if (r < 0.03)
+    return {
+      o: [
+        [-l, -w],
+        [l, -w],
+        [l, w],
+        [-l, w],
+        [-l, -w],
+      ],
+      k: [0, 1, 2, 3],
+    };
+  [
+    [1, -1, -90],
+    [1, 1, 0],
+    [-1, 1, 90],
+    [-1, -1, 180],
+  ].forEach(([a, b, s]) => {
+    k.push(o.length);
+    for (let i = 0; i <= 8; i++) {
+      const t = (s + i * 11.25) * RAD;
+      o.push([a * (l - r) + r * Math.cos(t), b * (w - r) + r * Math.sin(t)]);
+    }
+    k.push(o.length - 1);
+  });
+  o.push(o[0]);
+  return { o, k };
+}
+function lines(p) {
+  const L = [],
+    { o, k } = outline(p),
+    at = (z) => o.map((q) => [q[0], q[1], z]);
+  L.push(at(0));
+  if (p.type === 'tunnel') {
+    const w = p.w / 2,
+      rise = Math.min(w, p.h * 0.7),
+      s = p.h - rise,
+      sec = (x) => {
+        const a = [[x, -w, 0]];
+        for (let i = 0; i <= 24; i++) a.push([x, -w * Math.cos((i * Math.PI) / 24), s + rise * Math.sin((i * Math.PI) / 24)]);
+        a.push([x, w, 0]);
+        return a;
+      };
+    const n = Math.max(1, Math.round(p.l / 5));
+    for (let i = 0; i <= n; i++) L.push(sec(-p.l / 2 + (p.l * i) / n));
+    [0, 6, 12, 18, 24].forEach((i) => {
+      const y = -w * Math.cos((i * Math.PI) / 24),
+        z = s + rise * Math.sin((i * Math.PI) / 24);
+      L.push([
+        [-p.l / 2, y, z],
+        [p.l / 2, y, z],
+      ]);
+    });
+  } else if (p.type === 'dome' || (p.type === 'round' && p.cap > 0.05)) {
+    const R = p.l / 2,
+      z0 = p.type === 'dome' ? 0 : p.h,
+      H = p.type === 'dome' ? p.h : p.cap,
+      M = p.type === 'dome' ? 20 : 16,
+      Q = p.type === 'dome' ? 5 : 3;
+    if (z0) L.push(at(z0));
+    for (let i = 1; i < Q; i++) {
+      const f = ((i * 90) / Q) * RAD;
+      L.push(o.map((q) => [q[0] * Math.cos(f), q[1] * Math.cos(f), z0 + H * Math.sin(f)]));
+    }
+    for (let i = 0; i < M; i++) {
+      const a = (i * 2 * Math.PI) / M,
+        m = [];
+      for (let j = 0; j <= 14; j++) {
+        const f = ((j * 90) / 14) * RAD;
+        m.push([R * Math.cos(f) * Math.cos(a), R * Math.cos(f) * Math.sin(a), z0 + H * Math.sin(f)]);
+      }
+      L.push(m);
+    }
+  } else L.push(at(p.h));
+  if (p.type !== 'dome' && p.type !== 'tunnel')
+    k.forEach((i) =>
+      L.push([
+        [...o[i], 0],
+        [...o[i], p.h],
+      ]),
+    );
+  return L;
+}
+function rebuild() {
+  // world polylines, minus what lies inside a neighbour, plus doorway outlines
+  geo = K.compile(shown().parts);
+  edges = [];
+  shown().parts.forEach((p, i) => {
+    const c = Math.cos(p.rot * RAD),
+      s = Math.sin(p.rot * RAD),
+      W = (q) => [p.x + q[0] * c - q[1] * s, p.y + q[0] * s + q[1] * c, q[2]],
+      out = { id: p.id, L: [] };
+    lines(p).forEach((pl) => {
+      let run = [];
+      for (let j = 1; j < pl.length; j++) {
+        const a = pl[j - 1],
+          b = pl[j],
+          n = clamp(Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 0.45), 1, 90);
+        for (let t = j === 1 ? 0 : 1; t <= n; t++) {
+          const q = W([0, 1, 2].map((d) => a[d] + ((b[d] - a[d]) * t) / n));
+          if (shown().parts.length > 1 && K.inside(geo, q[0], q[1], q[2], i) >= 0) {
+            if (run.length > 1) out.L.push(run);
+            run = [];
+          } else run.push(q);
+        }
+      }
+      if (run.length > 1) out.L.push(run);
+    });
+    if (['room', 'corridor', 'tunnel', 'wedge'].includes(p.type))
+      shown().parts.forEach((q, j) => {
+        if (j === i || q.type === 'wall') return;
+        const one = K.compile([{ ...q, open: {} }]);
+        [-1, 1].forEach((e) => {
+          const w = (p.type === 'wedge' && e < 0 ? p.w2 : p.w) / 2,
+            ring = [];
+          if (K.inside(one, ...W([e * (p.l / 2 - 0.01), 0, 0.5])) < 0) return;
+          const per = [[-w, 0.001]];
+          if (p.type === 'tunnel') {
+            const rise = Math.min(w, p.h * 0.7);
+            for (let a = 0; a <= 20; a++)
+              per.push([-w * Math.cos((a * Math.PI) / 20), p.h - rise + rise * Math.sin((a * Math.PI) / 20)]);
+          } else {
+            for (let a = 0; a <= 6; a++) per.push([-w, 0.001 + ((p.h - 0.001) * a) / 6]);
+            for (let a = 1; a <= 10; a++) per.push([-w + (2 * w * a) / 10, p.h]);
+            for (let a = 5; a >= 0; a--) per.push([w, 0.001 + ((p.h - 0.001) * a) / 6]);
+          }
+          per.push([w, 0.001]);
+          let run = [];
+          const flush = () => {
+            if (run.length > 1) out.L.push(run);
+            run = [];
+          };
+          per.forEach(([y, z]) => {
+            const a = W([e * (p.l / 2 - 0.005), y * 0.999, z * 0.999 + 0.0005]),
+              h = K.inside(one, ...a) >= 0 && K.hit(one, ...a, -e * c, -e * s, 0);
+            if (h && h.t < p.l) run.push([a[0] - e * c * h.t, a[1] - e * s * h.t, a[2]]);
+            else flush();
+          });
+          flush();
+        });
+      });
+    edges.push(out);
+  });
+}
+function hidden(q, v) {
+  const n = K.gather(geo, q[0], q[1], q[2], v[0], v[1], v[2]);
+  let a = -1,
+    k = 0;
+  for (let i = 0; i < n; i++)
+    if (geo.to[i] > 0.06 && geo.pi[i] !== a) {
+      a = geo.pi[i];
+      if (++k > 1) return 2;
+    }
+  for (const P of geo.P)
+    if (P.wall) {
+      const ey = -(q[0] - P.x) * P.s + (q[1] - P.y) * P.c,
+        d = -v[0] * P.s + v[1] * P.c;
+      if (Math.abs(d) < 1e-6) continue;
+      const t = -ey / d;
+      if (t < 0.02) continue;
+      const x = (q[0] - P.x) * P.c + (q[1] - P.y) * P.s + t * (v[0] * P.c + v[1] * P.s),
+        z = q[2] + t * v[2];
+      if (Math.abs(x) < P.l && z > 0 && z < P.h) k++;
+    }
+  return Math.min(2, k);
+}
+const CX = ['c0', 'c1', 'c2'].map((i) => $(i).getContext('2d'));
+app.dirty = true;
+const redraw = () => {
+  app.dirty = true;
+};
+function here() {
+  if (app.preview && app.previewWalk) return along(0, app.preview);
+  return app.mode === 'walk' ? along(app.distance) : { p: shown().src, a: shown().rot * RAD };
+}
+// handles on the selected part: pull a free end or side to stretch it, the top to raise it, the round one to turn it
+function handles(p) {
+  const c = Math.cos(p.rot * RAD),
+    s = Math.sin(p.rot * RAD),
+    W = (x, y, z) => [p.x + x * c - y * s, p.y + x * s + y * c, z],
+    l = p.l / 2,
+    w = p.w / 2,
+    z = Math.min(Z, p.h / 2),
+    rd = p.type === 'round' || p.type === 'dome',
+    out = [],
+    me = shown().parts.indexOf(p);
+  const free = (q) => K.inside(geo, q[0], q[1], q[2], me) < 0,
+    add = (k, q, ax) => {
+      if (free(q)) out.push({ k, q, ax });
+    };
+  if (rd) {
+    [0, 90, 180, 270].forEach((d) => {
+      const x = Math.cos(d * RAD),
+        y = Math.sin(d * RAD);
+      add('dia', W(l * x * 0.999, l * y * 0.999, p.type === 'dome' ? 0.05 : z), [x * c - y * s, x * s + y * c, 0]);
+    });
+  } else {
+    add('far', W(l, 0, z), [c, s, 0]);
+    add('near', W(-l, 0, z), [-c, -s, 0]);
+    if (p.type === 'wedge') {
+      add('left', W(l, w, z), [-s, c, 0]);
+      add('right', W(l, -w, z), [s, -c, 0]);
+    } else if (p.type !== 'wall') {
+      add('left', W(0, w, z), [-s, c, 0]);
+      add('right', W(0, -w, z), [s, -c, 0]);
+    }
+    const nearIn = !free(W(-l, 0, z)),
+      farIn = !free(W(l, 0, z)),
+      end = farIn && !nearIn ? -1 : 1;
+    out.push({
+      k: 'turn',
+      q: W(end * l, end * w, 0),
+      ax: null,
+      pivot: nearIn && !farIn ? W(-l, 0, 0) : farIn && !nearIn ? W(l, 0, 0) : null,
+    });
+  }
+  out.push({
+    k: p.type === 'round' && p.cap > 0.05 ? 'cap' : 'h',
+    q: W(0, 0, p.h + (p.type === 'round' ? p.cap : 0)),
+    ax: [0, 0, 1],
+  });
+  return out;
+}
+const hpx = (c, h) => {
+  const q = proj(c, ...h.q);
+  if (h.k === 'turn') {
+    const p = part(),
+      o = proj(c, p.x, p.y, 0),
+      m = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1;
+    return [q[0] + ((q[0] - o[0]) / m) * 20, q[1] + ((q[1] - o[1]) / m) * 20];
+  }
+  const e = proj(c, h.q[0] + h.ax[0], h.q[1] + h.ax[1], h.q[2] + h.ax[2]),
+    n = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1,
+    r = h.ax[2] ? 30 : 20;
+  return [q[0] + ((e[0] - q[0]) / n) * r, q[1] + ((e[1] - q[1]) / n) * r];
+}; // on short stems, so the part itself stays free to grab
+const handleAt = (c, x, y, r) => {
+  const p = app.mode === 'build' && part();
+  if (!p) return null;
+  let b = r,
+    f = null;
+  handles(p).forEach((h) => {
+    if (h.ax && h.ax[2] && V.pitch > 80) return;
+    const q = hpx(c, h),
+      d = Math.hypot(q[0] - x, q[1] - y);
+    if (d < b) {
+      b = d;
+      f = h;
+    }
+  });
+  return f;
+};
+function pull(d, x, y) {
+  // d: drag record with the part as it was
+  const p = part(),
+    o = d.o,
+    c = cam();
+  if (d.h.k === 'turn') {
+    const v = d.h.pivot || [o.x, o.y],
+      f = floor(x, y, 0),
+      e = Math.atan2(f[1] - v[1], f[0] - v[0]) - Math.atan2(d.f[1] - v[1], d.f[0] - v[0]),
+      t = Math.round(e / RAD),
+      r = t * RAD,
+      dx = o.x - v[0],
+      dy = o.y - v[1];
+    p.rot = (((o.rot + t) % 360) + 360) % 360;
+    p.x = v[0] + dx * Math.cos(r) - dy * Math.sin(r);
+    p.y = v[1] + dx * Math.sin(r) + dy * Math.cos(r);
+    return p.rot + '°';
+  }
+  const A = proj(c, ...d.h.q),
+    B = proj(c, d.h.q[0] + d.h.ax[0], d.h.q[1] + d.h.ax[1], d.h.q[2] + d.h.ax[2]),
+    ux = B[0] - A[0],
+    uy = B[1] - A[1],
+    t = ((x - d.x) * ux + (y - d.y) * uy) / (ux * ux + uy * uy);
+  const grow = (key, lo, hi) => {
+    p[key] = clamp(snap(o[key] + t), lo, hi);
+    const e = (p[key] - o[key]) / 2;
+    p.x = o.x + d.h.ax[0] * e;
+    p.y = o.y + d.h.ax[1] * e;
+    return p[key];
+  };
+  let v;
+  if (d.h.k === 'far' || d.h.k === 'near') v = grow('l', 1, 80);
+  else if (d.h.k === 'left' || d.h.k === 'right') {
+    if (p.type === 'wedge') v = p.w = clamp(snap(o.w + 2 * t), 0.8, 50);
+    else v = grow('w', 0.8, 50);
+  } else if (d.h.k === 'dia') {
+    v = p.l = clamp(snap(o.l + 2 * t), 1, 80);
+    p.w = p.l;
+  } else if (d.h.k === 'cap') v = p.cap = clamp(snap(o.cap + t), 0.25, 12);
+  else v = p.h = clamp(snap(o.h + t), 1.6, 40);
+  p.r = Math.min(p.r, p.l / 2, p.w / 2);
+  return m1(v);
+}
+const micAt = (c) => {
+  const p = here().p;
+  if (!shown().carry) return proj(c, shown().lis[0], shown().lis[1], Z);
+  const s = proj(c, p[0], p[1], Z);
+  return [s[0] - 34, s[1] - 14];
+}; // carried: drawn beside the source, on a short lead
+// where the mic points, as a handle on a short stem
+const micTip = (c) => {
+  const H = here(),
+    a = micAz(shown(), H.a),
+    m = micAt(c),
+    o = proj(c, H.p[0], H.p[1], Z),
+    t = proj(c, H.p[0] + Math.cos(a), H.p[1] + Math.sin(a), Z),
+    k = 25 / (Math.hypot(t[0] - o[0], t[1] - o[1]) || 1); // always the same length, so it stays clear of the source
+  return [m[0] + (t[0] - o[0]) * k, m[1] + (t[1] - o[1]) * k];
+};
+function setCarry(on) {
+  // join or part the mic and the source, keeping the way the mic points
+  const s = app.scene,
+    a = here().a,
+    was = micAz(s, a);
+  s.carry = on;
+  s.maz = norm((was - (on ? a : 0)) / RAD);
+}
+function draw() {
+  const c = cam(),
+    v = [c.ce * c.ca, c.ce * c.sa, c.se],
+    dpr = Math.min(2, devicePixelRatio || 1);
+  CX.forEach((g) => {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, V.W, V.H);
+    g.lineJoin = g.lineCap = 'round';
+  });
+  const P = [0, 1, 2].map(() => [new Path2D(), new Path2D()]);
+  edges.forEach((e) => {
+    const t = e.id === app.selected ? 1 : 0;
+    e.L.forEach((pl) => {
+      let a = pl[0],
+        pa = proj(c, ...a),
+        ca = hidden(a, v);
+      for (let i = 1; i < pl.length; i++) {
+        const b = pl[i],
+          pb = proj(c, ...b),
+          cb = hidden(b, v),
+          k = Math.max(ca, cb);
+        const q = P[k][t];
+        q.moveTo(pa[0], pa[1]);
+        q.lineTo(pb[0], pb[1]);
+        pa = pb;
+        ca = cb;
+      }
+    });
+  });
+  const st = (g, p, col, w) => {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.stroke(p);
+  };
+  st(CX[2], P[2][0], '#9a9ea6', 2);
+  st(CX[2], P[2][1], '#8f8ae8', 2.2);
+  st(CX[1], P[1][0], '#7d828b', 1.7);
+  st(CX[1], P[1][1], '#726be8', 2.2);
+  const g = CX[0],
+    H = here(),
+    o = H.p,
+    pt = pat(shown()),
+    nr = 36,
+    hx = Math.cos(H.a),
+    hy = Math.sin(H.a);
+  for (let i = 0; i < nr; i++) {
+    const an = H.a + ((i + 0.5) * 2 * Math.PI) / nr,
+      power = K.sendGain(pt, [Math.cos(an), Math.sin(an), 0], hx, hy, 2),
+      R = [new Path2D(), new Path2D(), new Path2D()];
+    let x = o[0],
+      y = o[1],
+      dx = Math.cos(an),
+      dy = Math.sin(an),
+      a = proj(c, x, y, Z);
+    for (let b = 0; b < 4; b++) {
+      const h = K.hit(geo, x, y, Z, dx, dy, 0),
+        t = h ? Math.min(h.t, 60) : 25,
+        q = proj(c, x + dx * t, y + dy * t, Z),
+        pth = R[b === 0 ? 0 : b < 2 ? 1 : 2];
+      pth.moveTo(...a);
+      pth.lineTo(...q);
+      if (!h || Math.abs(h.nz) > 0.7) break;
+      const m = Math.hypot(h.nx, h.ny) || 1,
+        nx = h.nx / m,
+        ny = h.ny / m,
+        k = 2 * (dx * nx + dy * ny);
+      x += dx * t + nx * 1e-4;
+      y += dy * t + ny * 1e-4;
+      dx -= k * nx;
+      dy -= k * ny;
+      a = q;
+    }
+    [0.9, 0.5, 0.26].forEach((v, k) => {
+      g.globalAlpha = v * Math.max(0.12, power);
+      st(g, R[k], '#d97706', 0.8 + power * 0.7);
+    });
+  }
+  g.globalAlpha = 1;
+  st(g, P[0][0], '#111', 1.5);
+  st(g, P[0][1], '#4f46e5', 2.4);
+  if (app.mode === 'walk' || (app.preview && app.previewWalk)) {
+    const p = new Path2D();
+    shown().route.forEach((q, i) => {
+      const s = proj(c, q[0], q[1], Z);
+      i ? p.lineTo(...s) : p.moveTo(...s);
+    });
+    g.setLineDash([1, 7]);
+    st(g, p, '#4f46e5', 3);
+    g.setLineDash([]);
+    shown().route.forEach((q) => {
+      const s = proj(c, q[0], q[1], Z);
+      g.beginPath();
+      g.arc(...s, 6, 0, 7);
+      g.fillStyle = '#fff';
+      g.fill();
+      g.strokeStyle = '#4f46e5';
+      g.lineWidth = 2;
+      g.stroke();
+    });
+  }
+  const s = proj(c, o[0], o[1], Z),
+    f = proj(c, o[0], o[1], 0),
+    tip = proj(c, o[0] + (Math.cos(H.a) * 34) / V.s, o[1] + (Math.sin(H.a) * 34) / V.s, Z);
+  if (app.mode === 'build' && part())
+    handles(part()).forEach((h) => {
+      if (h.ax && h.ax[2] && V.pitch > 80) return;
+      const q = hpx(c, h),
+        on = drag && drag.h && drag.h.k === h.k;
+      g.fillStyle = on ? '#4f46e5' : '#fff';
+      g.strokeStyle = '#4f46e5';
+      g.lineWidth = 2;
+      const b = proj(c, ...h.q);
+      g.beginPath();
+      g.moveTo(b[0], b[1]);
+      g.lineTo(...q);
+      g.stroke();
+      g.beginPath();
+      if (h.k === 'turn') g.arc(...q, 7, 0, 7);
+      else g.rect(q[0] - 6, q[1] - 6, 12, 12);
+      g.fill();
+      g.stroke();
+      if (on && drag.say) {
+        g.font = "600 14px 'Segoe UI','Open Sans',sans-serif";
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.lineWidth = 5;
+        g.strokeStyle = '#fff';
+        g.strokeText(drag.say, q[0] + 14, q[1] - 14);
+        g.fillStyle = '#4f46e5';
+        g.fillText(drag.say, q[0] + 14, q[1] - 14);
+      }
+    });
+  const m = micAt(c),
+    mf = shown().carry ? s : proj(c, shown().lis[0], shown().lis[1], 0);
+  g.lineWidth = 1;
+  g.strokeStyle = '#555';
+  g.beginPath();
+  g.moveTo(...s);
+  g.lineTo(...f);
+  g.moveTo(...m);
+  g.lineTo(...mf);
+  g.stroke();
+  if (pt) {
+    g.strokeStyle = '#d97706';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(...s);
+    g.lineTo(...tip);
+    g.stroke();
+    if (app.mode === 'build') {
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(...tip, 5, 0, 7);
+      g.fill();
+      g.lineWidth = 2;
+      g.stroke();
+    }
+  }
+  g.fillStyle = '#d97706';
+  g.beginPath();
+  g.arc(...s, 9, 0, 7);
+  g.fill();
+  g.strokeStyle = '#fff';
+  g.lineWidth = 2;
+  g.stroke();
+  if (mpat(shown())) {
+    const q = micTip(c);
+    g.strokeStyle = '#15803d';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(...m);
+    g.lineTo(...q);
+    g.stroke();
+    if (app.mode !== 'render') {
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(...q, 5, 0, 7);
+      g.fill();
+      g.lineWidth = 2;
+      g.stroke();
+    }
+    g.strokeStyle = '#fff';
+    g.lineWidth = 2;
+  }
+  g.fillStyle = '#15803d';
+  g.beginPath();
+  g.arc(...m, 13, 0, 7);
+  g.fill();
+  g.stroke(); // the mic
+  const [mx, my] = m;
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.roundRect(mx - 2.8, my - 8, 5.6, 9, 2.8);
+  g.fill();
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.arc(mx, my - 1.5, 5, 0, Math.PI);
+  g.moveTo(mx, my + 3.5);
+  g.lineTo(mx, my + 7);
+  g.moveTo(mx - 3, my + 7);
+  g.lineTo(mx + 3, my + 7);
+  g.stroke();
+  g.font = "600 13px 'Segoe UI','Open Sans',sans-serif";
+  g.textBaseline = 'middle';
+  const tag = (t, x, y, col, left) => {
+    g.textAlign = left ? 'right' : 'left';
+    x += left ? -17 : 17;
+    g.lineWidth = 4;
+    g.strokeStyle = '#fff';
+    g.strokeText(t, x, y);
+    g.fillStyle = col;
+    g.fillText(t, x, y);
+  };
+  const flip = m[0] < s[0];
+  tag('Mic', m[0], m[1], '#15803d', flip);
+  tag('Source', s[0], s[1] - 2, '#92400e', !flip);
+}
+function fit() {
+  if (!edges.length) {
+    V.s = 20;
+    V.tx = V.ty = 0;
+    return redraw();
+  }
+  const c = cam();
+  V.s = 1;
+  V.tx = V.ty = 0;
+  let a = 1e9,
+    b = -1e9,
+    d = 1e9,
+    e = -1e9;
+  edges.forEach((q) =>
+    q.L.forEach((l) =>
+      l.forEach((p) => {
+        const [x, y] = proj(c, ...p);
+        a = Math.min(a, x);
+        b = Math.max(b, x);
+        d = Math.min(d, y);
+        e = Math.max(e, y);
+      }),
+    ),
+  );
+  const mx = (a + b) / 2,
+    my = (d + e) / 2,
+    m = floor(mx, my, 0);
+  V.s = Math.min((V.W - 50) / (b - a), (V.H - 110) / (e - d), 60);
+  V.tx = m[0];
+  V.ty = m[1];
+  redraw();
+}
+new ResizeObserver(() => {
+  const r = $('view').getBoundingClientRect();
+  if (r.width < 10) return;
+  const first = !V.ok || V.refit || Math.abs(r.width / V.W - 1) > 0.2;
+  V.W = r.width;
+  V.H = r.height;
+  const d = Math.min(2, devicePixelRatio || 1);
+  CX.forEach((g) => {
+    g.canvas.width = V.W * d;
+    g.canvas.height = V.H * d;
+  });
+  V.ok = 1;
+  V.refit = false;
+  first ? fit() : redraw();
+}).observe($('view'));
+export { V, geo, cam, proj, floor, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit };

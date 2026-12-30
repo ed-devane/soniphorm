@@ -1,0 +1,154 @@
+// The kinds of part, the starting spaces and the material swatches.
+import { app } from './app.js';
+
+const $ = (i) => document.getElementById(i),
+  K = Core,
+  RAD = Math.PI / 180,
+  Z = 1.4;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
+  snap = (v) => Math.round(v * 4) / 4;
+const NAMES = {
+  room: 'Room',
+  round: 'Round room',
+  dome: 'Dome',
+  tunnel: 'Tunnel',
+  corridor: 'Corridor',
+  wedge: 'Wedge',
+  wall: 'Single wall',
+};
+const BASE = {
+  room: { l: 8, w: 6, h: 3.2 },
+  round: { l: 9, w: 9, h: 3, cap: 0 },
+  dome: { l: 16, w: 16, h: 8 },
+  tunnel: { l: 24, w: 5, h: 4.4 },
+  corridor: { l: 12, w: 2.2, h: 2.6 },
+  wedge: { l: 16, w: 12, w2: 1.5, h: 5 },
+  wall: { l: 12, w: 0.1, h: 8 },
+};
+app.uid = 1;
+const mk = (type, o = {}) => ({
+  id: app.uid++,
+  type,
+  x: 0,
+  y: 0,
+  rot: 0,
+  r: 0,
+  cap: 0,
+  w2: 1.5,
+  mat: 'concrete',
+  rough: 0.15,
+  open: {},
+  ...BASE[type],
+  ...o,
+});
+const PRE = {
+  tunnel: {
+    n: 'Tunnel to dome',
+    f: () => ({
+      parts: [
+        mk('tunnel', { l: 40, w: 6, h: 5, x: -20, mat: 'stone', rough: 0.45, open: { near: true } }),
+        mk('corridor', { l: 14, w: 2.4, h: 2.6, x: -3, y: 9, rot: 90 }),
+        mk('dome', { l: 20, w: 20, h: 10, x: -3, y: 25, mat: 'brick', rough: 0.2 }),
+      ],
+      src: [-30, 0],
+      lis: [-34, 0],
+      rot: 0,
+      source: 'cardioid',
+      route: [
+        [-37, 0],
+        [-3, 0],
+        [-3, 26],
+      ],
+    }),
+  },
+  hub: {
+    n: 'Radial hub',
+    f: () => ({
+      parts: [
+        mk('round', { l: 10, w: 10, h: 2.8, cap: 2.6 }),
+        ...[4, 7, 10, 13, 16, 19, 22, 25].map((L, i) =>
+          mk('corridor', {
+            l: L + 1,
+            w: 2.4,
+            h: 2.6,
+            x: (4.5 + L / 2) * Math.cos(i * 45 * RAD),
+            y: (4.5 + L / 2) * Math.sin(i * 45 * RAD),
+            rot: i * 45,
+            rough: 0.12,
+          }),
+        ),
+      ],
+      src: [0, 0],
+      lis: [2.5, 1.5],
+      carry: false,
+      rot: 315,
+      route: [
+        [0, 0],
+        [18, -18],
+      ],
+    }),
+  },
+  wedge: {
+    n: 'Wedge',
+    f: () => ({
+      parts: [mk('wedge', { l: 26, w: 18, w2: 1.2, h: 6 })],
+      src: [-9, 0],
+      lis: [6, 0],
+      carry: false,
+      rot: 0,
+      route: [
+        [-12, 0],
+        [11, 0],
+      ],
+    }),
+  },
+  walls: {
+    n: 'Two walls',
+    f: () => ({
+      parts: [mk('wall', { l: 26, h: 12, y: 17 }), mk('wall', { l: 26, h: 12, y: -17 })],
+      src: [0, 0],
+      lis: [3, 0],
+      carry: false,
+      rot: 90,
+      level: 20,
+      route: [
+        [0, 14],
+        [0, -14],
+      ],
+    }),
+  },
+};
+const ICON = {
+  tunnel:
+    '<path d="M10 60V48a9 9 0 0 1 18 0v12zM19 39l38-14M28 60l30-12"/><path d="M52 48a24 24 0 0 1 48 0zM52 48a24 7 0 0 0 48 0"/>',
+  hub:
+    '<circle cx="52" cy="39" r="11"/>' +
+    [8, 10, 12, 14, 18, 18, 20, 34]
+      .map((L, i) => {
+        const a = (i * Math.PI) / 4,
+          c = Math.cos(a),
+          s = Math.sin(a),
+          p = (x, y) => (52 + x * c - y * s).toFixed(1) + ' ' + (39 + x * s + y * c).toFixed(1);
+        L = Math.abs(s) > 0.9 ? Math.min(L, 20) : L;
+        return `<path d="M${p(10.6, -3)}L${p(11 + L, -3)}L${p(11 + L, 3)}L${p(10.6, 3)}"/>`;
+      })
+      .join(''),
+  wedge: '<path d="M14 34L86 10L98 40zM14 34V54L98 64V40"/>',
+  walls: '<path d="M20 24L42 12V54L20 66zM68 24L90 12V54L68 66z"/>',
+  mine: '<path d="M22 50L52 62L90 44L60 32zM22 50V28L52 40V62M52 40L90 22V44M22 28L60 10L90 22M60 10V32"/>',
+};
+const card = (id, n, on) =>
+  `<button class="card" data-pre="${id}" aria-pressed="${!!on}"><svg viewBox="0 0 110 78" aria-hidden="true">${ICON[id]}</svg>${n}</button>`;
+const PAT = {
+  concrete: 'radial-gradient(#111 .9px,transparent 1.1px) 0 0/7px 7px',
+  brick:
+    'repeating-linear-gradient(0deg,#111 0 1px,transparent 1px 7px),repeating-linear-gradient(90deg,#111 0 1px,transparent 1px 16px)',
+  timber: 'repeating-linear-gradient(90deg,#111 0 1px,transparent 1px 9px)',
+  stone: 'repeating-linear-gradient(45deg,#111 0 1px,transparent 1px 7px)',
+  earth: 'radial-gradient(#111 1.4px,transparent 1.6px) 0 0/9px 6px',
+  carpet:
+    'repeating-linear-gradient(45deg,#111 0 1px,transparent 1px 5px),repeating-linear-gradient(-45deg,#111 0 1px,transparent 1px 5px)',
+  curtain: 'repeating-linear-gradient(90deg,#111 0 2px,transparent 2px 5px)',
+  metal: 'linear-gradient(#fff,#fff)',
+};
+export { $, K, RAD, Z, clamp, snap, NAMES, mk, PRE, card, PAT };

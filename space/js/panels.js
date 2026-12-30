@@ -1,0 +1,357 @@
+// The parts list and the settings panel.
+import { app } from './app.js';
+import { $, K, RAD, snap, NAMES, mk, PRE, card, PAT } from './spaces.js';
+import { atSource, fresh, pat, mpat, save, mark, part } from './state.js';
+import { V, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
+import { slider, bind, m1, deg, pc, dB } from './controls.js';
+import { partAt, nowBox } from './route.js';
+import { changed, levels, aim } from './audio.js';
+import { setMode } from './modes.js';
+
+$('pal').innerHTML = `<h2>START FROM</h2><div class="cards" style="padding:6px">${Object.keys(PRE)
+  .map((k) => card(k, PRE[k].n))
+  .join('')}</div><h2>ADD A PART</h2><div class="parts">${Object.keys(NAMES)
+  .map((t) => `<button class="p" data-add="${t}">${NAMES[t]}</button>`)
+  .join(
+    '',
+  )}</div><p class="hint" style="padding:12px 6px">New parts join the far end of the one you have selected. Parts that overlap open into each other.</p>`;
+$('pal').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  mark();
+  if (b.dataset.pre) {
+    app.scene = { ...fresh(b.dataset.pre) };
+    app.selected = null;
+    app.distance = 0;
+    setMode('build');
+    rebuild();
+    fit();
+  } else {
+    if (app.mode === 'walk') app.selected = (partAt() || {}).id || null;
+    const from = app.selected;
+    setMode('build');
+    app.selected = from;
+    const t = b.dataset.add,
+      p = part(),
+      n = mk(t);
+    if (p && p.type !== 'wall') {
+      const a = p.rot * RAD,
+        d = p.l / 2 + n.l / 2 - (t === 'dome' || t === 'round' || p.type === 'dome' || p.type === 'round' ? 0.8 : 0.4);
+      n.x = snap(p.x + Math.cos(a) * d);
+      n.y = snap(p.y + Math.sin(a) * d);
+      n.rot = p.rot;
+      n.mat = p.mat;
+      n.rough = p.rough;
+    } else {
+      n.x = snap(V.tx);
+      n.y = snap(V.ty);
+    }
+    if (t === 'wall') {
+      n.rot = 0;
+    }
+    app.scene.parts.push(n);
+    app.selected = n.id;
+    rebuild();
+    fit();
+  }
+  panel();
+  changed();
+  redraw();
+};
+function remove() {
+  mark();
+  app.scene.parts = app.scene.parts.filter((p) => p.id !== app.selected);
+  app.selected = null;
+  rebuild();
+  panel();
+  changed();
+  redraw();
+}
+function surface(p) {
+  const M = K.MATS[p.mat];
+  return `<h3>Surface</h3><div class="mats" role="group" aria-label="Surface">${Object.keys(K.MATS)
+    .map(
+      (k) =>
+        `<button data-mat="${k}" aria-pressed="${k === p.mat}"><span style="background:${PAT[k]}"></span>${K.MATS[k].n}</button>`,
+    )
+    .join(
+      '',
+    )}</div><div><div style="font-size:14px;padding-bottom:4px">Damping by pitch</div><div class="damp">${M.a.map((a, i) => `<span><div><i style="height:${Math.max(4, Math.sqrt(a) * 100)}%"></i></div>${K.BANDS[i]}</span>`).join('')}</div></div>${slider('rough', 'Roughness', 0, 100, 1, Math.round(p.rough * 100), pc)}<button id="all">Use this surface everywhere</button>`;
+}
+function polar(pt = pat(app.scene), mic = false) {
+  // polar plot, front at the top, rings every 10 dB
+  const r = (g) => Math.max(0, 1 + (20 * Math.log10(g)) / 30) * 62,
+    line = (b) => {
+      let d = '';
+      for (let i = 0; i <= 72; i++) {
+        const an = i * 5 * RAD,
+          q = r(K.sendGain(pt, [Math.cos(an), 0, 0], 1, 0, b));
+        d += (i ? 'L' : 'M') + (80 + q * Math.sin(an)).toFixed(1) + ' ' + (72 - q * Math.cos(an)).toFixed(1);
+      }
+      return d + 'Z';
+    };
+  const name = (mic ? K.MICS[app.scene.mic] : K.SOURCES[app.scene.source]).n.toLowerCase(),
+    curves = mic
+      ? [[1, '#15803d', '']]
+      : [
+          [0, '#a0a4ac', '125 Hz'],
+          [2, '#111', '2 kHz'],
+          [3, '#d97706', '4 kHz'],
+        ];
+  return `<svg viewBox="0 0 270 144" role="img" aria-label="Polar plot: ${name} ${mic ? 'mic' : 'source'}" style="width:100%;display:block" fill="none"><g stroke="#cfcfcf"><circle cx="80" cy="72" r="62"/><circle cx="80" cy="72" r="41.3"/><circle cx="80" cy="72" r="20.7"/><path d="M80 10V134M18 72H142"/></g>${curves.map(([b, col]) => `<path d="${line(b)}" stroke="${col}" stroke-width="2"/>`).join('')}${curves.map(([, col, t], i) => (t ? `<path d="M160 ${46 + i * 26}h18" stroke="${col}" stroke-width="3"/><text x="186" y="${50 + i * 26}" fill="#111" font-size="13">${t}</text>` : '')).join('')}${mic ? '<text x="160" y="50" fill="#111" font-size="13">Front is up</text>' : ''}<text x="160" y="128" fill="#555" font-size="12">Rings: 10 dB</text></svg>`;
+}
+function micBox() {
+  const p = here().p,
+    d = Math.hypot(app.scene.lis[0] - p[0], app.scene.lis[1] - p[1]);
+  return `<section><h2>Mic</h2><div class="two"><button id="still" aria-pressed="${!app.scene.carry}">On its own</button><button id="carry" aria-pressed="${app.scene.carry}">With the source</button></div><p class="hint">${app.scene.carry ? 'The mic moves with the source, as when you carry the amp. Drag it away to place it on its own.' : `${d.toFixed(1)} m from the source. Drag the green mic anywhere. Drop it on the source to join them.`}</p><h3>Pickup pattern</h3><div class="two" role="group" aria-label="Pickup pattern">${Object.keys(K.MICS)
+    .map((k) => `<button data-mic="${k}" aria-pressed="${k === app.scene.mic}">${K.MICS[k].n}</button>`)
+    .join('')}</div><p class="hint">${K.MICS[app.scene.mic].eg}</p>${app.scene.mic === 'omni' ? '' : polar(mpat(app.scene), true) + slider('maz', 'Points towards', 0, 359, 1, app.scene.maz, deg) + (app.scene.carry ? '<p class="hint">Measured from the way the source points. The mic turns with it.</p>' : '')}</section>`;
+}
+const fbT = (v) => (v <= -21 ? 'Off' : (v > 0 ? '+' : '') + v + ' dB');
+function fbBox() {
+  return `<section><h2>Feedback</h2>${slider('fb', 'Loop gain', -21, 12, 1, app.scene.fb, fbT)}<p class="hint">Sends the mic back out through the source. Around 0 dB the space starts to sing at its own pitches. Turn your volume down first.</p></section>`;
+}
+function sourceBox() {
+  const aims = app.scene.source !== 'omni' || (app.scene.carry && app.scene.mic !== 'omni'); // is there a direction to set?
+  return `<section><h2>Sound source</h2><h3>Projection</h3><div class="two" role="group" aria-label="Projection">${Object.keys(K.SOURCES)
+    .map((k) => `<button data-src="${k}" aria-pressed="${k === app.scene.source}">${K.SOURCES[k].n}</button>`)
+    .join(
+      '',
+    )}</div><p class="hint">${K.SOURCES[app.scene.source].eg}</p><div id="polar">${polar()}</div>${app.scene.source === 'omni' ? '' : slider('amt', 'Focus', 0, 100, 5, app.scene.amt, pc)}${!aims ? '' : app.mode === 'build' ? slider('rot', 'Points towards', 0, 359, 1, app.scene.rot, deg) + `<button id="spin" aria-pressed="${app.spin}">Spin the source</button>` : `<label class="kv" style="align-items:center">Source points<select id="face"><option value="0">Ahead</option><option value="180">Behind</option><option value="90">Left</option><option value="-90">Right</option></select></label>`}${slider('level', 'Level of the space', -40, 24, 1, app.scene.level, dB)}${slider('dry', 'Direct sound', -40, 24, 1, app.scene.direct, dB)}</section>`;
+}
+function panel() {
+  if (!app.spin) app.scene.rot = Math.round(app.scene.rot) % 360;
+  const p = app.mode === 'walk' ? partAt() : part();
+  let h = '';
+  if (app.mode === 'walk')
+    h += `<div class="now"><div id="nw" style="font-weight:600;font-size:14px"></div><div class="two"><div><b id="n1"></b><small>nearest wall</small></div><div><b id="n2"></b><small>farthest wall</small></div></div></div><section><h2>Route</h2><div class="row"><button id="addp" aria-pressed="${app.adding}">Tap to add points</button><button id="rem" ${app.scene.route.length < 3 ? 'disabled' : ''}>Remove last</button></div><p class="hint">Drag the blue points to move them.</p></section>`;
+  if (app.mode === 'build' && p) {
+    h += `<section><div class="kv" style="align-items:center"><h2>${NAMES[p.type]}</h2><span class="row"><button id="dup">Copy</button><button id="del">Delete</button></span></div>`;
+    const rd = p.type === 'round' || p.type === 'dome';
+    h += slider('l', rd ? 'Diameter' : 'Length', 1, 80, 0.5, p.l, m1);
+    if (!rd && p.type !== 'wall') h += slider('w', p.type === 'wedge' ? 'Wide end' : 'Width', 0.8, 50, 0.1, p.w, m1);
+    if (p.type === 'wedge') h += slider('w2', 'Narrow end', 0, 20, 0.1, p.w2, m1);
+    h += slider('h', 'Height', 1.6, 40, 0.1, p.h, m1);
+    if (p.type === 'round') h += slider('cap', 'Domed ceiling', 0, 12, 0.1, p.cap, m1);
+    if (p.type === 'room' || p.type === 'corridor')
+      h += slider('r', 'Round edges', 0, +(Math.min(p.l, p.w) / 2).toFixed(1), 0.1, p.r, m1);
+    if (p.type !== 'dome' && p.type !== 'round') h += slider('ang', 'Rotate', 0, 359, 1, ((p.rot % 360) + 360) % 360, deg);
+    if (p.type !== 'wall' && p.type !== 'dome')
+      h += `<div><h3>Open to the air</h3><div class="row" style="gap:0 14px">${(p.type === 'round' ? (p.cap > 0.05 ? [] : [['top', 'Ceiling']]) : [['near', 'Start'], ['far', 'Far end'], ...(p.type === 'tunnel' ? [] : [['top', 'Ceiling']])]).map(([k, n]) => `<label class="chk"><input type="checkbox" data-open="${k}" ${p.open[k] ? 'checked' : ''}>${n}</label>`).join('')}</div></div>`;
+    h += `</section><section>${surface(p)}</section>`;
+  } else if (app.mode === 'walk' && p) h += `<section><h2>${NAMES[p.type]}</h2>${surface(p)}</section>`;
+  else if (app.mode === 'build') h += `<p class="hint">Tap a part of the drawing to change its size, edges and surface.</p>`;
+  $('set').innerHTML =
+    app.mode === 'build' && p
+      ? h + micBox() + fbBox() + sourceBox()
+      : app.mode === 'build'
+        ? micBox() + fbBox() + sourceBox() + `<section>${h}</section>`
+        : h + micBox() + fbBox() + sourceBox();
+  $('tip').textContent =
+    app.mode === 'walk'
+      ? app.adding
+        ? 'Tap the floor to add a point to the route'
+        : 'Drag to orbit. Drag a blue point to change the route'
+      : p
+        ? 'Pull a square to stretch, the circle to turn. Drag the part itself to move it'
+        : 'Drag the source and the mic to place them. Drag elsewhere to orbit';
+  if (p) {
+    const set =
+      (k, f = (v) => v) =>
+      (v) => {
+        mark(p.id + k);
+        const was = p[k],
+          h = k === 'l' && p.type !== 'round' && p.type !== 'dome' ? handles(p).map((q) => q.k) : [];
+        p[k] = f(v);
+        if (h.includes('far') !== h.includes('near')) {
+          const e = ((p.l - was) / 2) * (h.includes('far') ? 1 : -1);
+          p.x += Math.cos(p.rot * RAD) * e;
+          p.y += Math.sin(p.rot * RAD) * e;
+        } // a joined end stays put
+        if ((p.type === 'round' || p.type === 'dome') && k === 'l') p.w = p.l;
+        p.r = Math.min(p.r, p.l / 2, p.w / 2);
+        rebuild();
+        changed();
+        redraw();
+      };
+    [
+      ['l', m1],
+      ['w', m1],
+      ['w2', m1],
+      ['h', m1],
+      ['cap', m1],
+      ['r', m1],
+    ].forEach(([k, f]) => bind(k, f, set(k)));
+    bind('ang', deg, set('rot'));
+    bind(
+      'rough',
+      pc,
+      set('rough', (v) => v / 100),
+    );
+    document.querySelectorAll('[data-open]').forEach(
+      (e) =>
+        (e.onchange = () => {
+          mark();
+          p.open[e.dataset.open] = e.checked;
+          rebuild();
+          changed();
+          redraw();
+        }),
+    );
+    document.querySelectorAll('[data-mat]').forEach(
+      (e) =>
+        (e.onclick = () => {
+          mark();
+          p.mat = e.dataset.mat;
+          p.rough = K.MATS[p.mat].s;
+          rebuild();
+          panel();
+          changed();
+        }),
+    );
+    $('all').onclick = () => {
+      mark();
+      app.scene.parts.forEach((q) => {
+        q.mat = p.mat;
+        q.rough = p.rough;
+      });
+      rebuild();
+      changed();
+    };
+    if ($('dup')) {
+      $('dup').onclick = () => {
+        mark();
+        const n = { ...p, open: { ...p.open }, id: app.uid++, x: p.x + 2, y: p.y + 2 };
+        app.scene.parts.push(n);
+        app.selected = n.id;
+        rebuild();
+        panel();
+        changed();
+        redraw();
+      };
+      $('del').onclick = remove;
+    }
+  }
+  bind('rot', deg, (v) => {
+    mark('rot');
+    app.scene.rot = v;
+    aim();
+    redraw();
+  });
+  bind('amt', pc, (v) => {
+    mark('amt');
+    app.scene.amt = v;
+    $('polar').innerHTML = polar();
+    changed();
+    redraw();
+  });
+  document.querySelectorAll('[data-src]').forEach(
+    (e) =>
+      (e.onclick = () => {
+        mark();
+        app.scene.source = e.dataset.src;
+        if (e.dataset.src === 'omni') app.spin = false;
+        panel();
+        changed();
+        redraw();
+      }),
+  );
+  document.querySelectorAll('[data-mic]').forEach(
+    (e) =>
+      (e.onclick = () => {
+        mark();
+        if (app.scene.mic === 'omni') app.scene.maz = atSource(app.scene); // start by pointing at the source
+        app.scene.mic = e.dataset.mic;
+        panel();
+        changed();
+        redraw();
+      }),
+  );
+  bind('maz', deg, (v) => {
+    mark('maz');
+    app.scene.maz = v;
+    changed();
+    redraw();
+  });
+  bind('fb', fbT, (v) => {
+    mark('fb');
+    app.scene.fb = v;
+    levels();
+    save();
+  });
+  bind('level', dB, (v) => {
+    mark('level');
+    app.scene.level = v;
+    levels();
+    save();
+  });
+  bind('dry', dB, (v) => {
+    mark('direct');
+    app.scene.direct = v;
+    levels();
+    save();
+  });
+  if ($('spin'))
+    $('spin').onclick = () => {
+      app.spin = !app.spin;
+      if (!app.spin) {
+        app.scene.rot = Math.round(app.scene.rot) % 360;
+        syncRot();
+        aim();
+        redraw();
+      }
+      $('spin').setAttribute('aria-pressed', app.spin);
+    };
+  if ($('face')) {
+    $('face').value = app.scene.face;
+    $('face').onchange = () => {
+      mark();
+      app.scene.face = +$('face').value;
+      changed();
+      redraw();
+    };
+  }
+  $('carry').onclick = () => {
+    mark();
+    setCarry(true);
+    panel();
+    changed();
+    redraw();
+  };
+  $('still').onclick = () => {
+    mark();
+    setCarry(false);
+    panel();
+    changed();
+    redraw();
+  };
+  if ($('addp')) {
+    $('addp').onclick = () => {
+      app.adding = !app.adding;
+      panel();
+    };
+    $('rem').onclick = () => {
+      mark();
+      app.scene.route.pop();
+      panel();
+      changed();
+      redraw();
+    };
+  }
+  if (app.mode === 'walk') nowBox();
+}
+function syncRot() {
+  if ($('rot')) {
+    $('rot').value = app.scene.rot;
+    $('rot-t').textContent = app.scene.rot + '°';
+    $('rot-f').style.width = (app.scene.rot / 359) * 100 + '%';
+  }
+}
+function syncMic() {
+  if ($('maz')) {
+    $('maz').value = app.scene.maz;
+    $('maz-t').textContent = app.scene.maz + '°';
+    $('maz-f').style.width = (app.scene.maz / 359) * 100 + '%';
+  }
+}
+export { remove, panel, syncRot, syncMic };
