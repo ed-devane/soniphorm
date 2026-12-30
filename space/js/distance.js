@@ -13,8 +13,9 @@ function pathTo(s, p, geo) {
   return bent.length ? bent[0].len : d;
 }
 const NEAR = 2; // closer than this nothing is added
-// at 100%: 6 dB more for each doubling, and air that dulls 10 times as fast
-const farGain = (s, d) => Math.pow(Math.max(1, d / NEAR), -s.dist / 100);
+// at 100%: 0.6 dB more for each metre, and air that dulls 10 times as fast. The spreading of sound, 6 dB for each doubling, falls
+// fast close by and hardly at all far off. A steady loss per metre tapers the far end without making the near end steeper
+const farGain = (s, d) => Math.pow(10, (-0.006 * s.dist * Math.max(0, d - NEAR)) / 20);
 const farTone = (s, d) => clamp(8000 * Math.sqrt(33 / Math.max(0.01, 0.1 * s.dist * Math.max(0, d - NEAR))), 300, 20000);
 const active = (s) => !s.carry && s.dist > 0;
 export { pathTo, farGain, farTone, active };
