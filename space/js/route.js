@@ -46,7 +46,7 @@ function nowBox() {
     $('n1').textContent = r.length ? ms(Math.min(...r)) : 'none';
     $('n2').textContent = r.length ? ms(Math.max(...r)) : 'none';
   }
-  $('pos').textContent = `${app.distance.toFixed(0)} of ${rlen().toFixed(0)} m`;
+  $('pos').textContent = `${(app.distance / app.scene.speed).toFixed(0)} of ${(rlen() / app.scene.speed).toFixed(0)} s, ${app.distance.toFixed(0)} of ${rlen().toFixed(0)} m`;
   $('seek').value = rlen() ? (app.distance / rlen()) * 1000 : 0;
   nowId = q ? q.id : -1;
 }
@@ -71,11 +71,20 @@ function drawProfile() {
   g.scale(d, d);
   const M = Math.max(4, ...profile),
     y = (v) => Math.max(1, (v / M) * 34);
+  // grey until worked out: the black part grows with the calculation
+  const shape = new Path2D();
+  profile.forEach((v, i) => shape.lineTo((i / 150) * w, 37 - y(v)));
+  [...profile].reverse().forEach((v, i) => shape.lineTo(((150 - i) / 150) * w, 37 + y(v)));
+  g.fillStyle = '#d0d3d9';
+  g.fill(shape);
+  g.save();
   g.beginPath();
-  profile.forEach((v, i) => g.lineTo((i / 150) * w, 37 - y(v)));
-  [...profile].reverse().forEach((v, i) => g.lineTo(((150 - i) / 150) * w, 37 + y(v)));
-  g.fill();
+  g.rect(0, 0, (app.ready || 0) * w, h);
+  g.clip();
+  g.fillStyle = '#111';
+  g.fill(shape);
+  g.restore();
   g.fillStyle = '#4f46e5';
   g.fillRect((rlen() ? app.distance / rlen() : 0) * w - 1, 0, 3, h);
 }
-export { rlen, along, partAt, nowId, nowBox, makeProfile, drawProfile };
+export { rlen, pt, along, partAt, nowId, nowBox, makeProfile, drawProfile };

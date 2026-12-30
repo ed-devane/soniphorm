@@ -2,7 +2,7 @@
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, PRE, card } from './spaces.js';
 import { fresh, pat, mpat, micAz } from './state.js';
-import { slider, bind } from './controls.js';
+import { slider, bind, mps } from './controls.js';
 import { rlen, along } from './route.js';
 import { rebuild, redraw, fit } from './view.js';
 import {
@@ -21,7 +21,7 @@ import {
   loopGain,
   loop,
   blend,
-  glide,
+  glideTo,
   testSound,
 } from './audio.js';
 
@@ -29,6 +29,7 @@ let rSpace = 'mine';
 app.rSound = null;
 let rMove = 'still';
 let rTurn = 8;
+let rSpeed = 1.4;
 let rJob = 0;
 let rWav = null;
 let rUrls = [];
@@ -40,9 +41,18 @@ const cards = () => {
       .map((k) => card(k, PRE[k].n, rSpace === k))
       .join('');
 };
+function pace() {
+  $('rPace').innerHTML = slider('pace', 'Walking speed', 0.5, 5, 0.1, rSpeed, mps);
+  bind('pace', mps, (v) => {
+    rSpeed = app.preview.speed = v;
+    redraw();
+  });
+}
 // draws the chosen space in the main view
 function preview() {
   app.preview = rScene();
+  rSpeed = app.preview.speed;
+  pace();
   app.previewWalk = rMove === 'walk';
   rebuild();
   fit();
@@ -62,6 +72,7 @@ $('rMove').onclick = (e) => {
   rMove = b.dataset.m;
   [...$('rMove').children].forEach((x) => x.setAttribute('aria-pressed', x === b));
   $('rTurn').hidden = rMove !== 'spin';
+  $('rPace').hidden = rMove !== 'walk';
   app.previewWalk = rMove === 'walk';
   rReady();
   redraw();
@@ -133,21 +144,23 @@ function wav(ch, sr) {
     }
   return new Blob([b.buffer], { type: 'audio/wav' });
 }
-async function renderSound(s, snd, move, turn, dry, prog, dead) {
+// pre: responses already worked out by Walk, one for each place. With them only the walk itself is mixed, not the rest of a longer sound
+async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
   const sr = 48000,
-    T = rlen(s.route);
+    T = rlen(s.route),
+    arrive = T / s.speed; // seconds to walk the route
   let dur = snd.duration,
     loops = 1;
-  if (move === 'walk') while (T / (dur * loops) > 3) loops++;
-  dur *= loops;
+  if (move === 'walk') loops = Math.max(1, Math.ceil(arrive / dur - 1e-6)); // a longer sound carries on where the walk ends
+  dur = pre ? arrive : dur * loops;
   const N0 = Math.ceil(dur * sr),
-    pre = new OfflineAudioContext(1, N0, sr),
-    ps = pre.createBufferSource();
+    pc = new OfflineAudioContext(1, N0, sr),
+    ps = pc.createBufferSource();
   ps.buffer = snd;
   ps.loop = loops > 1;
-  ps.connect(pre.destination);
+  ps.connect(pc.destination);
   ps.start();
-  const x = (await pre.startRendering()).getChannelData(0);
+  const x = (await pc.startRendering()).getChannelData(0);
   let stopsN, info; // each stop: when it is centred, and what it needs
   const sol = app.solN++,
     job = (o) =>
@@ -160,8 +173,8 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
     const n = Math.max(1, Math.ceil((dur / turn) * 16));
     stopsN = Array.from({ length: n + 1 }, (_, i) => ({ t: (i / 16) * turn, k: (i + Math.round(s.rot / STEP)) % 16 }));
   } else {
-    const W = stops(s, 72);
-    stopsN = Array.from({ length: W.n + 1 }, (_, i) => ({ t: (i / W.n) * dur, ...W.at(i) }));
+    const W = stops(s, pre ? pre.length - 1 : 72);
+    stopsN = Array.from({ length: W.n + 1 }, (_, i) => ({ t: (i / W.n) * arrive, ...W.at(i) }));
   }
   let done = 0;
   const base = { parts: s.parts },
@@ -171,7 +184,8 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
       prog(f0 + ((f1 - f0) * done) / n);
     };
   const O = { sr, pat: pat(s), mic: mpat(s), maxT: 8 };
-  if (move === 'walk')
+  if (pre) res.push(...pre);
+  else if (move === 'walk')
     await Promise.all(
       stopsN.map((q, i) =>
         job({
@@ -279,6 +293,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
     });
     return { ch, sr, dry: x, peak: pk * k, loops, speed: 0, raw: pk, pf: r.pf, L: r.L, R: r.R };
   }
+  const parts = []; // walking: the pieces are worked out side by side, then added up below
   for (let i = 0; i < stopsN.length; i++) {
     // the sound made near each stop rings through that stop's response
     const a = i ? (stopsN[i - 1].t * sr) | 0 : 0,
@@ -297,6 +312,17 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
         if (move === 'walk') w = Math.sin((clamp(w, 0, 1) * Math.PI) / 2);
       }
       seg[j] = x[p] * w;
+    }
+    if (move === 'walk') {
+      parts.push(
+        job({ kind: 'conv', x: seg, L: res[i].L, R: res[i].R }).then((y) => {
+          [y.L, y.R].forEach((v, c) => {
+            for (let j = 0; j < v.length && a + j < M; j++) out[c][a + j] += v[j] * g;
+          });
+          tick2(stopsN.length, pre ? 0 : 0.7, 0.9);
+        }),
+      );
+      continue;
     }
     const r = res[i],
       oc = new OfflineAudioContext(2, seg.length + r.L.length, sr),
@@ -318,16 +344,14 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
     tick2(stopsN.length, 0.7, 0.95);
     if (dead()) return null;
   }
+  await Promise.all(parts);
+  if (dead()) return null;
   const oc = new OfflineAudioContext(2, M, sr),
     xb = oc.createBuffer(1, N0, sr);
   xb.copyToChannel(x, 0);
   const q = oc.createBufferSource();
   q.buffer = xb;
-  const N = { bus: oc.createGain(), wet: oc.createGain() },
-    dg = oc.createGain();
-  q.connect(N.bus);
-  N.wet.gain.value = g;
-  N.wet.connect(oc.destination);
+  const dg = oc.createGain();
   q.connect(dg).connect(oc.destination);
   const D = dry ? mg * directGain(s) : 0;
   const f = oc.createBiquadFilter();
@@ -337,7 +361,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
   const dl = oc.createDelay(2);
   q.connect(dl).connect(f).connect(dg);
   const face = (t) =>
-      move === 'walk' ? along((t / dur) * T, s) : { p: s.src, a: s.rot * RAD + (move === 'spin' ? (t / turn) * 2 * Math.PI : 0) },
+      move === 'walk' ? along(Math.min(T, t * s.speed), s) : { p: s.src, a: s.rot * RAD + (move === 'spin' ? (t / turn) * 2 * Math.PI : 0) },
     at0 = directTo(s, face(0).p, face(0).a, geoR);
   dg.gain.setValueAtTime(at0.g * D, 0);
   f.gain.setValueAtTime(at0.sh, 0);
@@ -352,8 +376,29 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
     }
   if (move === 'walk') {
     const sq = { kind: 'walk', T, n: stopsN.length, ir: new Map(res.map((r, i) => [i, r])) },
-      vs = new Map();
-    for (let t = 0.05; t < dur; t += 0.05) glide(oc, N, vs, blend(sq, (t / dur) * T), t, 0);
+      vs = new Map(),
+      tracks = [];
+    for (let i = 1; i * 0.05 < dur; i++)
+      for (const [k, e] of blend(sq, Math.min(T, i * 0.05 * s.speed))) {
+        let v = vs.get(k);
+        if (!v || v.s + v.p.length / 4 !== i) {
+          v = { s: i, p: [] };
+          vs.set(k, v);
+          tracks.push(v);
+        }
+        v.p.push(...glideTo(e));
+      }
+    const n = 6;
+    await Promise.all(
+      Array.from({ length: n }, (_, c) =>
+        job({ kind: 'glide', x, o: { len: M, sr, step: 0.05 * sr, tracks: tracks.filter((_, i) => i % n === c) } }).then((y) => {
+          [y.L, y.R].forEach((v, c) => {
+            for (let j = 0; j < M; j++) out[c][j] += v[j] * g;
+          });
+        }),
+      ),
+    );
+    if (dead()) return null;
   }
   q.start();
   const y = await oc.startRendering();
@@ -370,7 +415,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead) {
     for (let j = 0; j < M; j++) o[j] *= k;
   });
   prog(1);
-  return { ch: out, sr, dry: x, peak: pk * k, loops, speed: T / dur };
+  return { ch: out, sr, dry: x, peak: pk * k, loops, speed: s.speed, arrive, dur };
 }
 $('rGo').onclick = async () => {
   const id = ++rJob;
@@ -379,7 +424,7 @@ $('rGo').onclick = async () => {
   $('rBar').hidden = false;
   $('rBar').firstElementChild.style.width = '0';
   $('rMsg').textContent = 'Calculating the space…';
-  const s = rScene();
+  const s = { ...rScene(), speed: rSpeed };
   try {
     const r = await renderSound(
       s,
@@ -406,7 +451,7 @@ $('rGo').onclick = async () => {
     $('rInfo').textContent =
       `${(r.ch[0].length / r.sr).toFixed(1)} s, stereo, 48 kHz, 24-bit WAV, ${(rWav.size / 1e6).toFixed(1)} MB` +
       (rMove === 'walk'
-        ? `. Walking at ${r.speed.toFixed(1)} metres a second${r.loops > 1 ? `, with the sound repeated ${r.loops} times to cover the route` : ''}.`
+        ? `. Walking at ${r.speed.toFixed(1)} metres a second${r.loops > 1 ? `, with the sound repeated ${r.loops} times to cover the route` : r.dur > r.arrive + 1 ? `. The walk ends after ${r.arrive.toFixed(0)} s and the sound carries on there` : ''}.`
         : '.') +
       (s.fb > -21 && rMove !== 'still' ? ' Feedback is only rendered when the source stays in place.' : '');
     rDone('Done.');

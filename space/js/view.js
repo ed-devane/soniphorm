@@ -4,7 +4,7 @@ import { $, K, RAD, Z, clamp, snap } from './spaces.js';
 import { norm, pat, mpat, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
-import { along } from './route.js';
+import { along, pt as routeAt, rlen } from './route.js';
 
 const V = { yaw: -62, pitch: 46, s: 12, tx: 0, ty: 0, W: 800, H: 500 };
 // the space on screen: your design, or the one chosen in Render
@@ -376,17 +376,21 @@ function setCarry(on) {
   s.carry = on;
   s.maz = norm((was - (on ? a : 0)) / RAD);
 }
+let still = null; // the wireframe as last worked out, reused while the view and the space stay the same
 function draw() {
   const c = cam(),
     v = [c.ce * c.ca, c.ce * c.sa, c.se],
     dpr = Math.min(2, devicePixelRatio || 1);
-  CX.forEach((g) => {
+  const key = [V.yaw, V.pitch, V.s, V.tx, V.ty, V.W, V.H, dpr, app.selected].join(),
+    same = still && still.key === key && still.edges === edges;
+  CX.forEach((g, i) => {
+    if (same && i) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, V.W, V.H);
     g.lineJoin = g.lineCap = 'round';
   });
-  const P = [0, 1, 2].map(() => [new Path2D(), new Path2D()]);
-  edges.forEach((e) => {
+  const P = same ? still.P : [0, 1, 2].map(() => [new Path2D(), new Path2D()]);
+  if (!same) edges.forEach((e) => {
     const t = e.id === app.selected ? 1 : 0;
     e.L.forEach((pl) => {
       let a = pl[0],
@@ -410,10 +414,13 @@ function draw() {
     g.lineWidth = w;
     g.stroke(p);
   };
-  st(CX[2], P[2][0], '#9a9ea6', 2);
-  st(CX[2], P[2][1], '#8f8ae8', 2.2);
-  st(CX[1], P[1][0], '#7d828b', 1.7);
-  st(CX[1], P[1][1], '#726be8', 2.2);
+  if (!same) {
+    st(CX[2], P[2][0], '#9a9ea6', 2);
+    st(CX[2], P[2][1], '#8f8ae8', 2.2);
+    st(CX[1], P[1][0], '#7d828b', 1.7);
+    st(CX[1], P[1][1], '#726be8', 2.2);
+  }
+  still = { key, edges, P };
   const g = CX[0],
     H = here(),
     o = H.p,
@@ -462,9 +469,31 @@ function draw() {
       const s = proj(c, q[0], q[1], Z);
       i ? p.lineTo(...s) : p.moveTo(...s);
     });
-    g.setLineDash([1, 7]);
-    st(g, p, '#4f46e5', 3);
-    g.setLineDash([]);
+    g.globalAlpha = 0.45;
+    st(g, p, '#4f46e5', 1);
+    g.globalAlpha = 1;
+    // one dot for every second of walking, with the time written where there is room
+    const R = shown().route,
+      v1 = shown().speed,
+      secs = rlen(R) / v1,
+      every = [1, 2, 5, 10, 20, 30, 60, 120].find((n) => n * v1 * V.s > 60) || 300;
+    g.font = "600 12px 'Segoe UI','Open Sans',sans-serif";
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (let i = 1; i < secs; i++) {
+      const q = routeAt(i * v1, R),
+        s = proj(c, q[0], q[1], Z),
+        big = i % every === 0;
+      g.fillStyle = '#4f46e5';
+      g.beginPath();
+      g.arc(...s, big ? 3.5 : 1.8, 0, 7);
+      g.fill();
+      if (!big) continue;
+      g.lineWidth = 4;
+      g.strokeStyle = '#fff';
+      g.strokeText(i + ' s', s[0], s[1] - 14);
+      g.fillText(i + ' s', s[0], s[1] - 14);
+    }
     shown().route.forEach((q) => {
       const s = proj(c, q[0], q[1], Z);
       g.beginPath();
@@ -625,6 +654,22 @@ function fit() {
   V.ty = m[1];
   redraw();
 }
+// full screen: turn the space to the angle that fills the frame best
+function fitBest() {
+  if (V.H > V.W) V.pitch = 58;
+  let best = V.yaw,
+    top = 0;
+  for (let y = 0; y < 360; y += 5) {
+    V.yaw = y - 180;
+    fit();
+    if (V.s > top * 1.01) {
+      top = V.s;
+      best = V.yaw;
+    }
+  }
+  V.yaw = best;
+  fit();
+}
 new ResizeObserver(() => {
   const r = $('view').getBoundingClientRect();
   if (r.width < 10) return;
@@ -637,7 +682,8 @@ new ResizeObserver(() => {
     g.canvas.height = V.H * d;
   });
   V.ok = 1;
+  still = null; // resizing wipes the canvases
   V.refit = false;
-  first ? fit() : redraw();
+  app.full ? fitBest() : first ? fit() : redraw();
 }).observe($('view'));
-export { V, geo, cam, proj, floor, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit };
+export { V, geo, cam, proj, floor, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };

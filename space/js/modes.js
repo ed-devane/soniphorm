@@ -4,8 +4,9 @@ import { $ } from './spaces.js';
 import { V, rebuild, fit, redraw, draw } from './view.js';
 import { panel, syncRot } from './panels.js';
 import { rlen, nowId, nowBox, makeProfile, drawProfile } from './route.js';
-import { playing, kill, changed, apply, aim, stopSound, playSound } from './audio.js';
+import { kill, changed, apply, aim, stopSound, mute } from './audio.js';
 import { cards, preview, rReady } from './render.js';
+import { position, stopWalk, check, arrived, seekTo } from './walk.js';
 
 app.walking = false;
 function setMode(m) {
@@ -13,9 +14,8 @@ function setMode(m) {
   const back = app.mode === 'render';
   app.mode = m;
   app.spin = false;
-  app.walking = false;
+  stopWalk();
   app.adding = false;
-  $('go').textContent = 'Walk';
   if (m === 'render') {
     stopSound();
     kill('live');
@@ -26,6 +26,7 @@ function setMode(m) {
   $('render').hidden = m !== 'render';
   if (back || m === 'render') V.refit = true; // the drawing area changes size
   $('snd').hidden = m === 'render';
+  $('listen').hidden = m === 'walk'; // here you hear the walk, not a loop from one spot
   $('sBuild').hidden = m !== 'build';
   $('sWalk').hidden = m !== 'walk';
   if (m === 'render') {
@@ -41,6 +42,9 @@ function setMode(m) {
       fit();
     }
     if (m === 'walk') {
+      stopSound();
+      mute();
+      app.distance = 0;
       app.selected = null;
       makeProfile();
     }
@@ -54,16 +58,8 @@ document.querySelector('.tabs').onclick = (e) => {
   const b = e.target.closest('button');
   if (b) setMode(b.dataset.mode);
 };
-$('go').onclick = () => {
-  app.walking = !app.walking;
-  $('go').textContent = app.walking ? 'Pause' : 'Walk';
-  if (app.walking) {
-    if (app.distance >= rlen() - 0.1) app.distance = 0;
-    if (!playing) playSound();
-  }
-};
 $('seek').oninput = () => {
-  app.distance = ($('seek').value / 1000) * rlen();
+  seekTo(($('seek').value / 1000) * rlen());
   moved();
 };
 function moved() {
@@ -75,9 +71,10 @@ function moved() {
   if (o !== nowId) panel();
 }
 let last = 0,
-  lastA = 0;
+  lastA = 0,
+  lastC = 0;
 function tick(t) {
-  const dt = Math.min(0.1, (t - last) / 1000);
+  const dt = Math.min(2, (t - last) / 1000); // real time, so a slow computer still walks at the right speed
   last = t;
   if (app.spin) {
     app.scene.rot = (app.scene.rot + dt * 30) % 360;
@@ -92,17 +89,20 @@ function tick(t) {
     }
   }
   if (app.walking) {
-    app.distance += dt * 1.4;
+    app.distance = position();
     if (app.distance >= rlen()) {
       app.distance = rlen();
-      app.walking = false;
-      $('go').textContent = 'Walk';
+      arrived();
     }
     redraw();
     if (t - lastA > 50) {
       lastA = t;
       moved();
     }
+  }
+  if (app.mode === 'walk' && t - lastC > 60) {
+    lastC = t;
+    check();
   }
   if (app.dirty && V.ok) {
     app.dirty = false;

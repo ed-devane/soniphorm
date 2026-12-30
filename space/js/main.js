@@ -4,6 +4,8 @@ import { panel } from './panels.js';
 import { changed } from './audio.js';
 import { tick } from './modes.js';
 import './edit.js';
+import './walk.js';
+import './full.js';
 
 rebuild();
 panel();

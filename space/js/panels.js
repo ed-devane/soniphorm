@@ -3,7 +3,7 @@ import { app } from './app.js';
 import { $, K, RAD, snap, NAMES, mk, PRE, card, PAT } from './spaces.js';
 import { atSource, fresh, pat, mpat, save, mark, part } from './state.js';
 import { V, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
-import { slider, bind, m1, deg, pc, dB } from './controls.js';
+import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
 import { changed, levels, aim } from './audio.js';
 import { setMode } from './modes.js';
@@ -124,7 +124,7 @@ function panel() {
   const p = app.mode === 'walk' ? partAt() : part();
   let h = '';
   if (app.mode === 'walk')
-    h += `<div class="now"><div id="nw" style="font-weight:600;font-size:14px"></div><div class="two"><div><b id="n1"></b><small>nearest wall</small></div><div><b id="n2"></b><small>farthest wall</small></div></div></div><section><h2>Route</h2><div class="row"><button id="addp" aria-pressed="${app.adding}">Tap to add points</button><button id="rem" ${app.scene.route.length < 3 ? 'disabled' : ''}>Remove last</button></div><p class="hint">Drag the blue points to move them.</p></section>`;
+    h += `<div class="now"><div id="nw" style="font-weight:600;font-size:14px"></div><div class="two"><div><b id="n1"></b><small>nearest wall</small></div><div><b id="n2"></b><small>farthest wall</small></div></div></div><section><h2>Route</h2>${slider('speed', 'Walking speed', 0.5, 5, 0.1, app.scene.speed, mps)}<p class="hint">Each dot on the route is one second.</p><div class="row"><button id="addp" aria-pressed="${app.adding}">Tap to add points</button><button id="rem" ${app.scene.route.length < 3 ? 'disabled' : ''}>Remove last</button></div><p class="hint">Drag the blue points to move them.</p></section>`;
   if (app.mode === 'build' && p) {
     h += `<section><div class="kv" style="align-items:center"><h2>${NAMES[p.type]}</h2><span class="row"><button id="dup">Copy</button><button id="del">Delete</button></span></div>`;
     const rd = p.type === 'round' || p.type === 'dome';
@@ -146,7 +146,7 @@ function panel() {
       ? h + micBox() + fbBox() + sourceBox()
       : app.mode === 'build'
         ? micBox() + fbBox() + sourceBox() + `<section>${h}</section>`
-        : h + micBox() + fbBox() + sourceBox();
+        : h + micBox() + sourceBox();
   $('tip').textContent =
     app.mode === 'walk'
       ? app.adding
@@ -267,6 +267,13 @@ function panel() {
         redraw();
       }),
   );
+  bind('speed', mps, (v) => {
+    mark('speed');
+    app.scene.speed = v;
+    save();
+    nowBox();
+    redraw();
+  });
   bind('maz', deg, (v) => {
     mark('maz');
     app.scene.maz = v;

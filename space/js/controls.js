@@ -19,6 +19,7 @@ const bind = (id, fmt, fn) => {
 };
 const m1 = (v) => (+v).toFixed(v % 1 ? ((v * 10) % 1 ? 2 : 1) : 0) + ' m',
   deg = (v) => v + '°',
+  mps = (v) => (+v).toFixed(1) + ' m/s',
   pc = (v) => Math.round(v) + '%',
   dB = (v) => (v <= -40 ? 'Off' : v === 0 ? 'True to life' : (v > 0 ? '+' : '') + v + ' dB');
-export { slider, bind, m1, deg, pc, dB };
+export { slider, bind, m1, mps, deg, pc, dB };

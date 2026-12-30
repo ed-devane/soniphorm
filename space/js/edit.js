@@ -1,7 +1,7 @@
 // Pointer, touch and keyboard on the drawing: select, move, stretch, orbit, zoom.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, snap } from './spaces.js';
-import { norm, pat, mpat, hist, mark, part } from './state.js';
+import { startAtSource, norm, pat, mpat, hist, mark, part } from './state.js';
 import { V, geo, cam, proj, floor, rebuild, redraw, here, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, panel, syncRot, syncMic } from './panels.js';
 import { changed, aim, levels } from './audio.js';
@@ -151,9 +151,13 @@ $('c0').addEventListener('pointermove', (e) => {
     const b = floor(...micAt(cam()), Z);
     app.scene.maz = norm((Math.atan2(f[1] - b[1], f[0] - b[0]) - (app.scene.carry ? here().a : 0)) / RAD);
     syncMic();
-  } else if (drag.k === 'route') app.scene.route[drag.i] = g;
+  } else if (drag.k === 'route') {
+    app.scene.route[drag.i] = g;
+    if (!drag.i) app.scene.src = [...g];
+  }
   else {
     app.scene[drag.k] = g;
+    if (drag.k === 'src') startAtSource(app.scene);
     if (drag.k === 'lis' && app.scene.carry) {
       setCarry(false);
       panel();

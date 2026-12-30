@@ -1020,6 +1020,109 @@ const Core = (() => {
         im[i] /= n;
       }
   }
+  // a mono sound through a stereo response, by FFT in blocks: left and right travel as the two halves of one complex signal
+  function convolve(x, L, R) {
+    const B = 32768,
+      N = 2 * B,
+      len = x.length + L.length,
+      F64 = () => new Float64Array(N),
+      outL = new Float32Array(len),
+      outR = new Float32Array(len),
+      X = [],
+      H = [];
+    for (let o = 0; o < x.length; o += B) {
+      const a = F64(),
+        b = F64();
+      a.set(x.subarray(o, o + B));
+      fft(a, b, false);
+      X.push([a, b]);
+    }
+    for (let o = 0; o < L.length; o += B) {
+      const a = F64(),
+        b = F64();
+      a.set(L.subarray(o, o + B));
+      b.set(R.subarray(o, o + B));
+      fft(a, b, false);
+      H.push([a, b]);
+    }
+    const p = F64(),
+      q = F64();
+    for (let k = 0; k < X.length + H.length - 1; k++) {
+      p.fill(0);
+      q.fill(0);
+      for (let i = Math.max(0, k - H.length + 1); i <= Math.min(k, X.length - 1); i++) {
+        const [a, b] = X[i],
+          [c, d] = H[k - i];
+        for (let n = 0; n < N; n++) {
+          p[n] += a[n] * c[n] - b[n] * d[n];
+          q[n] += a[n] * d[n] + b[n] * c[n];
+        }
+      }
+      fft(p, q, true);
+      const o = k * B,
+        m = Math.min(N, len - o);
+      for (let n = 0; n < m; n++) {
+        outL[o + n] += p[n];
+        outR[o + n] += q[n];
+      }
+    }
+    return { L: outL, R: outR };
+  }
+  // single reflections while walking: each is a delay, a tone and a side that slide smoothly from one step to the next.
+  // tracks: { s, p } from step s, with four numbers a step: delay in seconds, gain, side, treble in dB
+  function glides(x, len, sr, step, tracks) {
+    const L = new Float32Array(len),
+      R = new Float32Array(len),
+      w0 = (2 * Math.PI * 1600) / sr,
+      cw = Math.cos(w0),
+      al = Math.sin(w0) * Math.SQRT1_2,
+      BL = 64;
+    for (const { s, p } of tracks) {
+      const n = p.length / 4,
+        at = (i, k) => (k === 1 && (i < 0 || i >= n) ? 0 : p[Math.max(0, Math.min(n - 1, i)) * 4 + k]);
+      let z1 = 0,
+        z2 = 0;
+      for (let i = -1; i < n; i++) {
+        const from = Math.round((s + i) * step),
+          to = Math.min(len, Math.round((s + i + 1) * step)),
+          N = to - from;
+        for (let b = Math.max(0, from); b < to; b += BL) {
+          const e = Math.min(to, b + BL),
+            f = (b - from) / N,
+            mix = (k) => at(i, k) + (at(i + 1, k) - at(i, k)) * f,
+            A = Math.pow(10, mix(3) / 40),
+            r = 2 * Math.sqrt(A) * al,
+            a0 = A + 1 - (A - 1) * cw + r,
+            b0 = (A * (A + 1 + (A - 1) * cw + r)) / a0,
+            b1 = (-2 * A * (A - 1 + (A + 1) * cw)) / a0,
+            b2 = (A * (A + 1 + (A - 1) * cw - r)) / a0,
+            a1 = (2 * (A - 1 - (A + 1) * cw)) / a0,
+            a2 = (A + 1 - (A - 1) * cw - r) / a0,
+            d0 = at(i, 0) * sr,
+            dd = (at(i + 1, 0) * sr - d0) / N,
+            g0 = at(i, 1),
+            dg = (at(i + 1, 1) - g0) / N,
+            p0 = at(i, 2),
+            dp = (at(i + 1, 2) - p0) / N;
+          for (let j = b; j < e; j++) {
+            const u = j - from,
+              y = j - (d0 + dd * u),
+              k = Math.floor(y),
+              h = y - k,
+              v = k < -1 || k >= x.length ? 0 : (k < 0 ? 0 : x[k]) * (1 - h) + (k + 1 < x.length ? x[k + 1] : 0) * h,
+              o = b0 * v + z1;
+            z1 = b1 * v - a1 * o + z2;
+            z2 = b2 * v - a2 * o;
+            const t = ((p0 + dp * u + 1) * Math.PI) / 4,
+              g = (g0 + dg * u) * o;
+            L[j] += g * Math.cos(t);
+            R[j] += g * Math.sin(t);
+          }
+        }
+      }
+    }
+    return { L, R };
+  }
   const EDGE = [250, 1000, 2828, 5657],
     SH = [0.02, 0.12, 0.28, 0.4, 0.5];
   const ramp = (f, c) => {
@@ -1251,6 +1354,8 @@ const Core = (() => {
     pattern,
     sendGain,
     fft,
+    convolve,
+    glides,
   };
 })();
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
@@ -1258,6 +1363,10 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     solId = -1;
   self.onmessage = ({ data: m }) => {
     try {
+      if (m.kind === 'conv' || m.kind === 'glide') {
+        const y = m.kind === 'conv' ? Core.convolve(m.x, m.L, m.R) : Core.glides(m.x, m.o.len, m.o.sr, m.o.step, m.o.tracks);
+        return self.postMessage({ id: m.id, L: y.L, R: y.R }, [y.L.buffer, y.R.buffer]);
+      }
       const o = m.o;
       if (m.kind === 'solve' || solId !== m.sol) {
         sol = Core.solve(m.parts, m.src, m.lis, o);

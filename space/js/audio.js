@@ -33,7 +33,7 @@ function pump() {
     const j = queue.splice(i, 1)[0];
     w.job = j;
     busy++;
-    w.wk.postMessage({ id: 1, kind: j.kind, sol: j.sol, parts: j.parts, src: j.src, lis: j.lis, o: j.o });
+    w.wk.postMessage({ id: 1, kind: j.kind, sol: j.sol, parts: j.parts, src: j.src, lis: j.lis, o: j.o, x: j.x, L: j.L, R: j.R });
   }
 }
 for (let i = 0; i < nW; i++) {
@@ -67,11 +67,13 @@ const SR = () => 48000,
 const STEP = 22.5;
 let seq = { v: 0, kind: 'build', ir: new Map(), n: 0 },
   live = new Map(),
-  voices = new Map(),
   lastSt = null;
 const lisOf = (s, p) => (s.carry ? [p[0], p[1], Z] : [s.lis[0], s.lis[1], Z]);
 const headB = (s) => (s.carry ? 90 * RAD : Math.atan2(s.src[1] - s.lis[1], s.src[0] - s.lis[0]));
-let deb = 0;
+let deb = 0,
+  waiting = false;
+// is every place on the route worked out, for the space as it is now?
+const settled = () => !waiting && seq.kind === 'walk' && seq.n > 0 && seq.ir.size === seq.n;
 function changed() {
   save();
   if (app.mode === 'walk') {
@@ -81,9 +83,11 @@ function changed() {
     nowBox();
   }
   clearTimeout(deb);
+  waiting = true;
   deb = setTimeout(start, 130);
 }
 function start() {
+  waiting = false;
   kill('live');
   const v = seq.v + 1;
   if (!app.scene.parts.length) {
@@ -157,10 +161,6 @@ function startWalk(v) {
   const i0 = Math.round((app.distance / W.T) * W.n) || 0,
     ord = [...Array(W.n + 1).keys()].sort((a, b) => (a % 4 > 0) - (b % 4 > 0) || Math.abs(a - i0) - Math.abs(b - i0)); // every fourth place first, so the whole route can be heard early
   const say = () => {
-    $('prep').textContent =
-      next.ir.size < next.n
-        ? `Calculating the route: ${next.ir.size} of ${next.n} places`
-        : 'Every place on the route is calculated';
     $('view').dataset.ready = next.ir.size + '/' + next.n;
   };
   say();
@@ -249,6 +249,7 @@ function loop(cx) {
     hiss: cx.createBufferSource(),
     hg: cx.createGain(),
   };
+  N.fb.gain.value = 0; // closed until someone asks for feedback: a new gain starts at 1, which howls
   N.in.channelCount = 1;
   N.in.channelCountMode = 'explicit';
   N.dly.delayTime.value = 0.003;
@@ -363,8 +364,6 @@ function apply() {
         n.g.disconnect();
       }, 500);
     }
-  glide(ac, G, voices, blend(seq, app.distance), t, 0.06);
-  levels();
 }
 function blend(q, d) {
   // single reflections: same path at both stops -> its delay glides, as it does when you walk
@@ -393,54 +392,12 @@ function blend(q, d) {
     });
   return m;
 }
-function glide(cx, N, vs, m, t, tc) {
-  for (const [k, e] of m) {
-    let v = vs.get(k);
-    const fresh = !v;
-    if (fresh) {
-      v = { d: cx.createDelay(2), f: cx.createBiquadFilter(), g: cx.createGain(), p: cx.createStereoPanner() };
-      v.f.type = 'highshelf';
-      v.f.frequency.value = 1600;
-      if (tc) for (const q of [v.f.gain, v.f.frequency, v.f.Q, v.f.detune, v.p.pan]) q.automationRate = 'k-rate'; // live: far cheaper than updating every sample
-      v.g.gain.value = 0;
-      v.d.delayTime.value = e.t;
-      N.bus.connect(v.d);
-      v.d.connect(v.f).connect(v.g).connect(v.p).connect(N.wet);
-      vs.set(k, v);
-    }
-    const g = e.lo * e.w * 1.33,
-      sh = clamp(20 * Math.log10(Math.max(1e-4, e.hi / Math.max(1e-9, e.lo))), -36, 6);
-    if (tc) {
-      if (!fresh) v.d.delayTime.setTargetAtTime(e.t, t, tc);
-      v.g.gain.setTargetAtTime(g, t, tc);
-      v.p.pan.setTargetAtTime(clamp(e.side * 0.75, -1, 1), t, tc);
-      v.f.gain.setTargetAtTime(sh, t, tc);
-    } else {
-      if (fresh) {
-        v.g.gain.setValueAtTime(0, Math.max(0, t - 0.05));
-        v.d.delayTime.setValueAtTime(e.t, Math.max(0, t - 0.05));
-        v.f.gain.setValueAtTime(sh, Math.max(0, t - 0.05));
-      }
-      v.d.delayTime.linearRampToValueAtTime(e.t, t);
-      v.g.gain.linearRampToValueAtTime(g, t);
-      v.p.pan.linearRampToValueAtTime(clamp(e.side * 0.75, -1, 1), t);
-      v.f.gain.linearRampToValueAtTime(sh, t);
-    }
-  }
-  for (const [k, v] of vs)
-    if (!m.has(k)) {
-      vs.delete(k);
-      if (tc) {
-        v.g.gain.setTargetAtTime(0, t, tc);
-        setTimeout(() => {
-          try {
-            N.bus.disconnect(v.d);
-          } catch (e) {}
-          v.p.disconnect();
-        }, 600);
-      } else v.g.gain.linearRampToValueAtTime(0, t);
-    }
-}
+const glideTo = (e) => [
+  e.t,
+  e.lo * e.w * 1.33,
+  clamp(e.side * 0.75, -1, 1),
+  clamp(20 * Math.log10(Math.max(1e-4, e.hi / Math.max(1e-9, e.lo))), -36, 6),
+];
 let aimT = 0;
 function aim() {
   save();
@@ -486,7 +443,7 @@ function ensure() {
   G.dsh.frequency.value = 1600;
   G.bus.connect(G.dl).connect(G.dsh).connect(G.dry).connect(G.out);
   G.wet.connect(G.out);
-  G.out.gain.value = 1;
+  G.out.gain.value = 0; // playSound opens it, so Walk can never hear the live side
   G.lim.threshold.value = -4;
   G.lim.ratio.value = 20;
   G.lim.knee.value = 2;
@@ -500,6 +457,10 @@ function ensure() {
   G.wet.connect(N.in);
   G.dry.connect(G.fbd).connect(N.in);
   N.sat.connect(G.bus);
+}
+function mute() {
+  // cut what is still ringing; playSound opens it again
+  if (G) G.out.gain.setTargetAtTime(0, ac.currentTime, 0.03);
 }
 function stopSound() {
   if (!playing) return;
@@ -520,18 +481,12 @@ function stopSound() {
       } catch (e) {}
     }
     live.clear();
-    for (const v of voices.values()) {
-      v.p.disconnect();
-      try {
-        G.bus.disconnect(v.d);
-      } catch (e) {}
-    }
-    voices.clear();
   }, 6000);
 }
 function playSound() {
   ensure();
   ac.resume();
+  G.out.gain.setTargetAtTime(1, ac.currentTime, 0.01);
   if (playing) {
     try {
       playing.stop();
@@ -546,11 +501,8 @@ function playSound() {
   apply();
 }
 $('listen').onclick = () => {
-  if (playing) {
-    stopSound();
-    app.walking = false;
-    $('go').textContent = 'Walk';
-  } else playSound();
+  if (playing) stopSound();
+  else playSound();
 };
 $('sound').onchange = () => {
   if ($('sound').value !== 'file') testKind = $('sound').value;
@@ -586,7 +538,7 @@ $('file').onchange = async () => {
       $('rName').textContent =
         `${f.name}, ${fileBuf.duration.toFixed(1)} s${cut ? '. Only the first 3 minutes will be used' : ''}`;
       rReady();
-    } else playSound();
+    } else if (app.mode === 'build') playSound();
   } catch (e) {
     $('rMsg').textContent = $('tip').textContent = 'This browser could not read that file. Try a WAV or MP3.';
   }
@@ -602,7 +554,6 @@ export {
   STEP,
   seq,
   live,
-  voices,
   lastSt,
   lisOf,
   headB,
@@ -617,8 +568,12 @@ export {
   loop,
   apply,
   blend,
-  glide,
+  glideTo,
   aim,
+  ensure,
+  settled,
+  mute,
+  buffer,
   testSound,
   stopSound,
   playSound,
