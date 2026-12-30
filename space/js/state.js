@@ -16,6 +16,7 @@ const fresh = (id) => {
     source: 'omni',
     amt: 100,
     mic: 'omni',
+    dist: 50, // extra loss with distance: 0 is true to life
     level: 0,
     direct: 0,
     fb: -21,

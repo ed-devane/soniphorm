@@ -3,7 +3,8 @@ import { app } from './app.js';
 import { $, K, RAD, Z, clamp, PRE, card } from './spaces.js';
 import { fresh, pat, mpat, micAz } from './state.js';
 import { slider, bind, mps } from './controls.js';
-import { rlen, along } from './route.js';
+import { rlen, along, pt } from './route.js';
+import { pathTo, farGain, farTone, active } from './distance.js';
 import { rebuild, redraw, fit } from './view.js';
 import {
   queue,
@@ -144,6 +145,35 @@ function wav(ch, sr) {
     }
   return new Blob([b.buffer], { type: 'audio/wav' });
 }
+// the sound as it leaves for a far mic: quieter and duller, moment by moment when it walks
+async function distant(s, x, sr, move, T) {
+  const oc = new OfflineAudioContext(1, x.length, sr),
+    b = oc.createBuffer(1, x.length, sr),
+    q = oc.createBufferSource(),
+    f = oc.createBiquadFilter(),
+    g = oc.createGain(),
+    geo = K.compile(s.parts);
+  b.copyToChannel(x, 0);
+  q.buffer = b;
+  f.type = 'lowpass';
+  f.Q.value = -3;
+  f.frequency.automationRate = 'k-rate';
+  q.connect(f).connect(g).connect(oc.destination);
+  const d0 = pathTo(s, move === 'walk' ? s.route[0] : s.src, geo);
+  f.frequency.setValueAtTime(farTone(s, d0), 0);
+  g.gain.setValueAtTime(farGain(s, d0), 0);
+  if (move === 'walk') {
+    const n = Math.min(400, Math.ceil(T * 2));
+    for (let i = 1; i <= n; i++) {
+      const d = pathTo(s, pt((T * i) / n, s.route), geo),
+        t = (T * i) / n / s.speed;
+      f.frequency.linearRampToValueAtTime(farTone(s, d), t);
+      g.gain.linearRampToValueAtTime(farGain(s, d), t);
+    }
+  }
+  q.start();
+  return (await oc.startRendering()).getChannelData(0);
+}
 // pre: responses already worked out by Walk, one for each place. With them only the walk itself is mixed, not the rest of a longer sound
 async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
   const sr = 48000,
@@ -160,7 +190,8 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
   ps.loop = loops > 1;
   ps.connect(pc.destination);
   ps.start();
-  const x = (await pc.startRendering()).getChannelData(0);
+  const plain = (await pc.startRendering()).getChannelData(0),
+    x = active(s) ? await distant(s, plain, sr, move, T) : plain;
   let stopsN, info; // each stop: when it is centred, and what it needs
   const sol = app.solN++,
     job = (o) =>
@@ -291,7 +322,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
     ch.forEach((v) => {
       for (let j = 0; j < v.length; j++) v[j] *= k;
     });
-    return { ch, sr, dry: x, peak: pk * k, loops, speed: 0, raw: pk, pf: r.pf, L: r.L, R: r.R };
+    return { ch, sr, dry: plain, peak: pk * k, loops, speed: 0, raw: pk, pf: r.pf, L: r.L, R: r.R };
   }
   const parts = []; // walking: the pieces are worked out side by side, then added up below
   for (let i = 0; i < stopsN.length; i++) {
@@ -415,7 +446,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
     for (let j = 0; j < M; j++) o[j] *= k;
   });
   prog(1);
-  return { ch: out, sr, dry: x, peak: pk * k, loops, speed: s.speed, arrive, dur };
+  return { ch: out, sr, dry: plain, peak: pk * k, loops, speed: s.speed, arrive, dur };
 }
 $('rGo').onclick = async () => {
   const id = ++rJob;

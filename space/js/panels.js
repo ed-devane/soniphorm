@@ -100,12 +100,13 @@ function polar(pt = pat(app.scene), mic = false) {
         ];
   return `<svg viewBox="0 0 270 144" role="img" aria-label="Polar plot: ${name} ${mic ? 'mic' : 'source'}" style="width:100%;display:block" fill="none"><g stroke="#cfcfcf"><circle cx="80" cy="72" r="62"/><circle cx="80" cy="72" r="41.3"/><circle cx="80" cy="72" r="20.7"/><path d="M80 10V134M18 72H142"/></g>${curves.map(([b, col]) => `<path d="${line(b)}" stroke="${col}" stroke-width="2"/>`).join('')}${curves.map(([, col, t], i) => (t ? `<path d="M160 ${46 + i * 26}h18" stroke="${col}" stroke-width="3"/><text x="186" y="${50 + i * 26}" fill="#111" font-size="13">${t}</text>` : '')).join('')}${mic ? '<text x="160" y="50" fill="#111" font-size="13">Front is up</text>' : ''}<text x="160" y="128" fill="#555" font-size="12">Rings: 10 dB</text></svg>`;
 }
+const distT = (v) => (v ? v + '%' : 'True to life');
 function micBox() {
   const p = here().p,
     d = Math.hypot(app.scene.lis[0] - p[0], app.scene.lis[1] - p[1]);
   return `<section><h2>Mic</h2><div class="two"><button id="still" aria-pressed="${!app.scene.carry}">On its own</button><button id="carry" aria-pressed="${app.scene.carry}">With the source</button></div><p class="hint">${app.scene.carry ? 'The mic moves with the source, as when you carry the amp. Drag it away to place it on its own.' : `${d.toFixed(1)} m from the source. Drag the green mic anywhere. Drop it on the source to join them.`}</p><h3>Pickup pattern</h3><div class="two" role="group" aria-label="Pickup pattern">${Object.keys(K.MICS)
     .map((k) => `<button data-mic="${k}" aria-pressed="${k === app.scene.mic}">${K.MICS[k].n}</button>`)
-    .join('')}</div><p class="hint">${K.MICS[app.scene.mic].eg}</p>${app.scene.mic === 'omni' ? '' : polar(mpat(app.scene), true) + slider('maz', 'Points towards', 0, 359, 1, app.scene.maz, deg) + (app.scene.carry ? '<p class="hint">Measured from the way the source points. The mic turns with it.</p>' : '')}</section>`;
+    .join('')}</div><p class="hint">${K.MICS[app.scene.mic].eg}</p>${app.scene.mic === 'omni' ? '' : polar(mpat(app.scene), true) + slider('maz', 'Points towards', 0, 359, 1, app.scene.maz, deg) + (app.scene.carry ? '<p class="hint">Measured from the way the source points. The mic turns with it.</p>' : '')}${app.scene.carry ? '' : slider('dist', 'Distance effect', 0, 100, 5, app.scene.dist, distT) + '<p class="hint">How much quieter and duller the source gets as it moves away from the mic.</p>'}</section>`;
 }
 const fbT = (v) => (v <= -21 ? 'Off' : (v > 0 ? '+' : '') + v + ' dB');
 function fbBox() {
@@ -267,6 +268,12 @@ function panel() {
         redraw();
       }),
   );
+  bind('dist', distT, (v) => {
+    mark('dist');
+    app.scene.dist = v;
+    levels();
+    save();
+  });
   bind('speed', mps, (v) => {
     mark('speed');
     app.scene.speed = v;

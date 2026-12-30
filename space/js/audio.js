@@ -6,6 +6,7 @@ import { geo, here } from './view.js';
 import { rlen, along, nowBox, makeProfile, drawProfile } from './route.js';
 import { synthSound } from './sounds.js';
 import { drawResp } from './graph.js';
+import { pathTo, farGain, farTone, active } from './distance.js';
 import { rReady } from './render.js';
 
 let ac = null,
@@ -213,18 +214,35 @@ function directTo(s, p, az, G0) {
     on = 1 / Math.max(1, m),
     ma = micAz(s, az),
     heard = K.sendGain(mpat(s), [-u[0], -u[1], 0], Math.cos(ma), Math.sin(ma), 1);
-  return { g: lo * on * heard, sh: 20 * Math.log10(hi / lo), m, on };
+  return { g: lo * on * heard, sh: 20 * Math.log10(hi / lo) - (K.AIR[3] - K.AIR[1]) * m, m, on };
 }
 const micGain = (s, wet, on) => Math.min(40, 1 / Math.sqrt(on * on + wet + 1e-9)); // like setting the preamp: far mics are turned up. It must not follow the level sliders, or it would undo them
 const dbGain = (v) => (v <= -40 ? 0 : Math.pow(10, v / 20)),
   spaceGain = (s) => dbGain(s.level),
   directGain = (s) => dbGain(s.direct);
+// how far the source is from the mic: worked out again only when something has moved
+let farKey = '',
+  farGeo = null,
+  far = 0;
+function farNow(p) {
+  const k = [p, app.scene.lis, app.scene.carry].join();
+  if (k !== farKey || farGeo !== geo) {
+    far = pathTo(app.scene, p, geo);
+    farKey = k;
+    farGeo = geo;
+  }
+  return far;
+}
 function levels() {
   if (!ac) return;
   const t = ac.currentTime,
     H = here(),
     d = directTo(app.scene, H.p, H.a, geo),
     g = micGain(app.scene, seq.wet || 0, Math.max(d.on, seq.on || 0));
+  const on = active(app.scene),
+    way = on ? farNow(H.p) : 0;
+  G.far.gain.setTargetAtTime(on ? farGain(app.scene, way) : 1, t, 0.04);
+  G.tone.frequency.setTargetAtTime(on ? farTone(app.scene, way) : 20000, t, 0.04);
   G.wet.gain.setTargetAtTime(g * spaceGain(app.scene), t, 0.04);
   G.dry.gain.setTargetAtTime(g * d.g * directGain(app.scene), t, 0.04);
   G.dsh.gain.setTargetAtTime(d.sh, t, 0.04);
@@ -430,6 +448,8 @@ function ensure() {
   if (ac) return;
   ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000, latencyHint: 'playback' });
   G = {
+    tone: ac.createBiquadFilter(),
+    far: ac.createGain(),
     bus: ac.createGain(),
     dry: ac.createGain(),
     dsh: ac.createBiquadFilter(),
@@ -439,6 +459,10 @@ function ensure() {
     lim: ac.createDynamicsCompressor(),
     an: ac.createAnalyser(),
   };
+  G.tone.type = 'lowpass';
+  G.tone.Q.value = -3;
+  G.tone.frequency.value = 20000;
+  G.tone.connect(G.far).connect(G.bus);
   G.dsh.type = 'highshelf';
   G.dsh.frequency.value = 1600;
   G.bus.connect(G.dl).connect(G.dsh).connect(G.dry).connect(G.out);
@@ -495,7 +519,7 @@ function playSound() {
   playing = ac.createBufferSource();
   playing.buffer = buffer();
   playing.loop = true;
-  playing.connect(G.bus);
+  playing.connect(G.tone);
   playing.start();
   $('listen').textContent = 'Stop';
   apply();

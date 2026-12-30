@@ -1335,6 +1335,7 @@ const Core = (() => {
     C,
     RAD,
     BANDS,
+    AIR,
     MATS,
     cells,
     compile,

@@ -18,7 +18,7 @@ let mix = null, // { key, sound, buf }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const key = () => {
   const s = app.scene;
-  return JSON.stringify([s.parts, s.route, s.lis, s.carry, s.source, s.amt, s.mic, s.maz, s.face, s.level, s.direct, s.speed]);
+  return JSON.stringify([s.parts, s.route, s.lis, s.carry, s.source, s.amt, s.mic, s.maz, s.face, s.level, s.direct, s.speed, s.dist]);
 };
 const silent = () => $('sound').value === 'silence';
 const fits = () => mix && mix.key === key() && mix.sound === buffer();
