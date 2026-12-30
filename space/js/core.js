@@ -17,6 +17,8 @@ const Core = (() => {
     carpet: { n: 'Carpet', a: [0.02, 0.14, 0.6, 0.65, 0.7], s: 0.3 },
     curtain: { n: 'Curtain', a: [0.14, 0.55, 0.7, 0.65, 0.65], s: 0.4 },
     metal: { n: 'Metal', a: [0.04, 0.02, 0.02, 0.02, 0.02], s: 0.03 },
+    padded: { n: 'Padding', a: [0.6, 0.85, 0.95, 0.96, 0.96], s: 0.3 }, // thick studio absorbers
+    dead: { n: 'No echo', a: [0.9999, 0.9999, 0.9999, 0.9999, 0.9999], s: 0.01 }, // only the direct sound is left
   };
   // ---- geometry: a part becomes convex cells: box bounds + optional quadric + optional planes
   // faces: 0 near end, 1 far end, 2/3 sides, 4 floor, 5 ceiling, 6 curve, 7+ planes
@@ -952,9 +954,11 @@ const Core = (() => {
     eight: { n: 'Figure of eight', eg: 'Hears front and back, and rejects the sides.', a: 0 },
   };
   // A head is a ball 17.5 cm across (Brown and Duda's model). By the angle between the sound and the ear it gives:
-  // the level in each band, up to 6 dB more on the near side and 20 dB less in the shadow, and how much later sound arrives
+  // the level in each band and how much later sound arrives. A ball lets too much creep round to the far ear, because it has
+  // no outer ears, hair or shoulders, so the far side gets the extra shadow (FAR, in dB) that is measured on real heads
   const HEAD = 0.0875,
     EARS = 512,
+    FAR = [0.3, 2, 4, 6, 9],
     shade = BANDS.map(() => new Float32Array(EARS + 1)),
     lag = new Float32Array(EARS + 1);
   for (let i = 0; i <= EARS; i++) {
@@ -963,7 +967,7 @@ const Core = (() => {
       al = 1.05 + 0.95 * Math.cos((th * 180) / 150);
     [125, 500, 2000, 4000, 8000].forEach((f, b) => {
       const x = (Math.PI * f * HEAD) / C;
-      shade[b][i] = Math.sqrt((1 + (al * x) ** 2) / (1 + x * x));
+      shade[b][i] = Math.sqrt((1 + (al * x) ** 2) / (1 + x * x)) * Math.pow(10, (-FAR[b] * Math.max(0, -c) ** 2) / 20);
     });
     lag[i] = (HEAD / C) * (th < Math.PI / 2 ? -c : th - Math.PI / 2); // past the side it creeps round the head
   }

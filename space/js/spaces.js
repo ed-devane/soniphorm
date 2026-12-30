@@ -148,8 +148,24 @@ const PRE = {
       ],
     }),
   },
+  dry: {
+    n: 'No echoes',
+    eg: true, // for judging distance and direction on their own
+    f: () => ({
+      parts: [mk('tunnel', { l: 40, w: 6, h: 5, mat: 'dead', rough: 0.01 })],
+      src: [-18, 1],
+      lis: [0, -0.5],
+      carry: false,
+      rot: 0,
+      route: [
+        [-18, 1],
+        [18, 1],
+      ],
+    }),
+  },
 };
 const ICON = {
+  dry: '<path d="M8 50L70 22L102 34L40 62z" stroke-dasharray="4 4"/><path d="M24 56L86 28"/><circle cx="55" cy="42" r="5" fill="#111"/>',
   box: '<path d="M14 32L58 18L96 30L52 46zM14 32V50L52 64V46M52 64L96 48V30"/>',
   drum: '<ellipse cx="55" cy="26" rx="34" ry="10"/><path d="M21 26V52a34 10 0 0 0 68 0V26"/>',
   ball: '<path d="M17 52a38 38 0 0 1 76 0"/><ellipse cx="55" cy="52" rx="38" ry="11"/><path d="M55 14V41M55 14C38 18 32 34 32 43M55 14C72 18 78 34 78 43"/>',
@@ -185,5 +201,7 @@ const PAT = {
     'repeating-linear-gradient(45deg,#111 0 1px,transparent 1px 5px),repeating-linear-gradient(-45deg,#111 0 1px,transparent 1px 5px)',
   curtain: 'repeating-linear-gradient(90deg,#111 0 2px,transparent 2px 5px)',
   metal: 'linear-gradient(#fff,#fff)',
+  padded: 'conic-gradient(from 135deg at 50% 50%,#111 90deg,transparent 0) 0 0/10px 12px',
+  dead: 'linear-gradient(#111,#111)',
 };
 export { $, K, RAD, Z, clamp, snap, NAMES, mk, inside, PRE, card, PAT };

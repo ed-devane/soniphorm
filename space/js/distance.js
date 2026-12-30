@@ -13,8 +13,8 @@ function pathTo(s, p, geo) {
   return bent.length ? bent[0].len : d;
 }
 const NEAR = 2; // closer than this nothing is added
-// at 100%: 6 dB more for each doubling, and air that dulls 30 times as fast
+// at 100%: 6 dB more for each doubling, and air that dulls 10 times as fast
 const farGain = (s, d) => Math.pow(Math.max(1, d / NEAR), -s.dist / 100);
-const farTone = (s, d) => clamp(8000 * Math.sqrt(33 / Math.max(0.01, 0.3 * s.dist * Math.max(0, d - NEAR))), 300, 20000);
+const farTone = (s, d) => clamp(8000 * Math.sqrt(33 / Math.max(0.01, 0.1 * s.dist * Math.max(0, d - NEAR))), 300, 20000);
 const active = (s) => !s.carry && s.dist > 0;
 export { pathTo, farGain, farTone, active };

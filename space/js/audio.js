@@ -208,9 +208,9 @@ function startWalk(v) {
   pump();
 }
 // Direct sound to each mic: distance, what is in the way, which way the source faces and which way the mic does.
-// m: metres. ch: left and right, each { g: gain, sh: treble in dB, t: delay in seconds }
+// m: metres. ch: left and right, each { g: gain, sh and top: 2 kHz and 8 kHz against the band below in dB, t: delay in seconds }
 function directTo(s, p, az, G0) {
-  const same = { g: 1, on: 1, m: 0, ch: [0, 1].map(() => ({ g: 1, sh: 0, t: 0 })) };
+  const same = { g: 1, on: 1, m: 0, ch: [0, 1].map(() => ({ g: 1, sh: 0, top: 0, t: 0 })) };
   if (s.carry) return same;
   const v = [s.lis[0] - p[0], s.lis[1] - p[1]],
     m = Math.hypot(...v);
@@ -221,17 +221,18 @@ function directTo(s, p, az, G0) {
     pt = pat(s),
     c = Math.cos(az),
     d = Math.sin(az),
-    lo = K.sendGain(pt, u, c, d, 1),
-    hi = K.sendGain(pt, u, c, d, 3),
+    send = [1, 2, 4].map((b) => K.sendGain(pt, u, c, d, b)),
     ch = K.capsules(rig(s, az)).map((k) => {
       const x = p[0] - s.lis[0] - k.ox,
         y = p[1] - s.lis[1] - k.oy,
         r = Math.max(0.05, Math.hypot(x, y)),
-        l = K.hear(k, x / r, y / r, 1),
-        t = K.hear(k, x / r, y / r, 3);
+        l = [1, 2, 4].map((b, i) => send[i] * K.hear(k, x / r, y / r, b)),
+        // one band against another, in dB, with what the air takes on the way
+        step = (i, j, A, B) => clamp(20 * Math.log10(Math.max(1e-4, Math.abs(l[j])) / Math.max(1e-4, Math.abs(l[i]))) - (K.AIR[B] - K.AIR[A]) * r, -36, 9);
       return {
-        g: open ? (lo * l) / Math.max(1, r) : 0,
-        sh: clamp(20 * Math.log10((hi * Math.max(1e-3, Math.abs(t))) / (lo * Math.max(1e-3, Math.abs(l)))) - (K.AIR[3] - K.AIR[1]) * r, -36, 6),
+        g: open ? l[0] / Math.max(1, r) : 0,
+        sh: step(0, 1, 1, 2),
+        top: step(1, 2, 2, 4),
         t: k.ears ? Math.max(0, m / 343 + K.late(k, x / r, y / r)) : r / 343,
       };
     });
@@ -241,11 +242,12 @@ function directTo(s, p, az, G0) {
 function directPair(cx) {
   const N = { in: cx.createGain(), out: cx.createChannelMerger(2) };
   N.ch = [0, 1].map((c) => {
-    const n = { dl: cx.createDelay(2), sh: cx.createBiquadFilter(), g: cx.createGain() };
-    n.sh.type = 'highshelf';
-    n.sh.frequency.value = 1600;
+    const n = { dl: cx.createDelay(2), sh: cx.createBiquadFilter(), top: cx.createBiquadFilter(), g: cx.createGain() };
+    n.sh.type = n.top.type = 'highshelf';
+    n.sh.frequency.value = 1000;
+    n.top.frequency.value = 4000;
     n.g.gain.value = 0;
-    N.in.connect(n.dl).connect(n.sh).connect(n.g).connect(N.out, 0, c);
+    N.in.connect(n.dl).connect(n.sh).connect(n.top).connect(n.g).connect(N.out, 0, c);
     return n;
   });
   // set(d, gain, fn): hands every control and its value to fn
@@ -253,6 +255,7 @@ function directPair(cx) {
     N.ch.forEach((n, c) => {
       fn(n.g.gain, d.ch[c].g * gain);
       fn(n.sh.gain, d.ch[c].sh);
+      fn(n.top.gain, d.ch[c].top);
       fn(n.dl.delayTime, d.ch[c].t);
     });
   return N;
