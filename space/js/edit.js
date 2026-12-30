@@ -1,7 +1,7 @@
 // Pointer, touch and keyboard on the drawing: select, move, stretch, orbit, zoom.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, snap } from './spaces.js';
-import { startAtSource, norm, pat, mpat, hist, mark, part } from './state.js';
+import { startAtSource, norm, pat, hist, mark, part } from './state.js';
 import { V, geo, cam, proj, floor, rebuild, redraw, here, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, panel, syncRot, syncMic } from './panels.js';
 import { walk, keepInside } from './path.js';
@@ -89,7 +89,7 @@ $('c0').addEventListener('pointerdown', (e) => {
     ms = proj(c, H.p[0], H.p[1], Z),
     md = Math.hypot(mt[0] - x, mt[1] - y);
   if (app.mode === 'render') k = 'orbit'; // the drawing is only for looking at here
-  else if (mpat(app.scene) && md < 14 && md < Math.hypot(ms[0] - x, ms[1] - y) && md < Math.hypot(mp[0] - x, mp[1] - y)) k = 'maim';
+  else if (md < 14 && md < Math.hypot(ms[0] - x, ms[1] - y) && md < Math.hypot(mp[0] - x, mp[1] - y)) k = 'maim';
   else if (Math.hypot(mp[0] - x, mp[1] - y) < 24) k = 'lis';
   else if (app.mode === 'walk' && (i = app.scene.route.findIndex((p) => near(p))) >= 0) k = 'route';
   else if (app.mode === 'walk' && (i = onRoute(c, x, y, e.pointerType === 'touch' ? 18 : 10)) >= 0) k = 'bend';

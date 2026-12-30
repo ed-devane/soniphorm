@@ -951,8 +951,25 @@ const Core = (() => {
     hyper: { n: 'Hypercardioid', eg: 'Tighter in front than cardioid, but hears a little from behind.', a: 0.25 },
     eight: { n: 'Figure of eight', eg: 'Hears front and back, and rejects the sides.', a: 0 },
   };
-  const micPattern = (kind) =>
-    !MICS[kind] || kind === 'omni' ? null : { A: Array(NB).fill(MICS[kind].a), p: null, floor: 0.03, k: 1 };
+  const SH = [0.02, 0.12, 0.28, 0.4, 0.5]; // how much a head shades each band
+  // how two mics are set up. ang: degrees between them, gap: metres apart
+  const PAIRS = {
+    ears: { n: 'Ears', eg: 'Two ears on a head. The most lifelike on headphones.', ang: 0, gap: 0.22 },
+    xy: { n: 'X/Y', eg: 'Two mics at one point, angled apart. Clear left and right, and safe in mono.', ang: 90, gap: 0 },
+    ortf: { n: 'ORTF', eg: 'Always 17 cm apart and 110° between them. Clear direction with some width.', ang: 110, gap: 0.17 },
+    ab: { n: 'Spaced pair', eg: 'Two mics side by side. Wide and roomy, because sound reaches one before the other.', ang: 0, gap: 0.6 },
+  };
+  // the left and right mic: which way each points (ax, ay), its own side (rx, ry) and its place from the middle (ox, oy)
+  function capsules(r) {
+    return [1, -1].map((k) => {
+      const a = r.az + (k * r.ang) / 2,
+        rx = -k * Math.sin(r.az),
+        ry = k * Math.cos(r.az);
+      return { ears: r.ears, A: r.A, ax: Math.cos(a), ay: Math.sin(a), rx, ry, ox: (rx * r.gap) / 2, oy: (ry * r.gap) / 2 };
+    });
+  }
+  // how loud one mic hears a sound that comes from direction x, y. Behind a figure of eight the sign turns over, as in a real one
+  const hear = (c, x, y, b) => (c.ears ? (1 + SH[b] * (x * c.rx + y * c.ry)) * 0.94 : c.A + (1 - c.A) * (x * c.ax + y * c.ay));
   function pattern(kind, amount) {
     const S = SOURCES[kind] || SOURCES.sub,
       k = Math.min(1, (amount === undefined ? 100 : amount) / 100);
@@ -966,6 +983,25 @@ const Core = (() => {
   }
 
   const TW = new Map();
+  function stages(re, im, tc, ts, sg, n, from, to, first, last) {
+    for (let len = first; len <= last; len <<= 1) {
+      const h = len >> 1,
+        st = n / len;
+      for (let i = from; i < to; i += len)
+        for (let j = 0, k = 0; j < h; j++, k += st) {
+          const a = i + j,
+            b = a + h,
+            c = tc[k],
+            s = ts[k] * sg,
+            x = re[b] * c - im[b] * s,
+            y = re[b] * s + im[b] * c;
+          re[b] = re[a] - x;
+          im[b] = im[a] - y;
+          re[a] += x;
+          im[a] += y;
+        }
+    }
+  }
   function fft(re, im, inv) {
     const n = re.length;
     for (let i = 1, j = 0; i < n; i++) {
@@ -996,23 +1032,52 @@ const Core = (() => {
     const tc = tw[0],
       ts = tw[1],
       sg = inv ? -1 : 1;
-    for (let len = 2; len <= n; len <<= 1) {
+    // short stages first, one block at a time, so the numbers stay in fast memory
+    const block = Math.min(n, 4096);
+    for (let o = 0; o < n; o += block) stages(re, im, tc, ts, sg, n, o, o + block, 2, block);
+    // then the long ones, two at a time, to go through memory half as often
+    let len = block << 1;
+    for (; len << 1 <= n; len <<= 2) {
       const h = len >> 1,
-        st = n / len;
-      for (let i = 0; i < n; i += len)
-        for (let j = 0, k = 0; j < h; j++, k += st) {
+        s1 = n / len,
+        s2 = s1 >> 1;
+      for (let i = 0; i < n; i += len << 1)
+        for (let j = 0, k = 0, m = 0; j < h; j++, k += s1, m += s2) {
           const a = i + j,
             b = a + h,
-            c = tc[k],
-            s = ts[k] * sg,
-            x = re[b] * c - im[b] * s,
-            y = re[b] * s + im[b] * c;
-          re[b] = re[a] - x;
-          im[b] = im[a] - y;
-          re[a] += x;
-          im[a] += y;
+            c = b + h,
+            d = c + h,
+            c1 = tc[k],
+            d1 = ts[k] * sg,
+            c2 = tc[m],
+            d2 = ts[m] * sg,
+            bx = re[b] * c1 - im[b] * d1,
+            by = re[b] * d1 + im[b] * c1,
+            dx = re[d] * c1 - im[d] * d1,
+            dy = re[d] * d1 + im[d] * c1,
+            ax = re[a] + bx,
+            ay = im[a] + by,
+            ex = re[a] - bx,
+            ey = im[a] - by,
+            cx = re[c] + dx,
+            cy = im[c] + dy,
+            fx = re[c] - dx,
+            fy = im[c] - dy,
+            px = cx * c2 - cy * d2,
+            py = cx * d2 + cy * c2,
+            qx = sg * (fx * d2 + fy * c2), // a quarter turn further round
+            qy = sg * (fy * d2 - fx * c2);
+          re[a] = ax + px;
+          im[a] = ay + py;
+          re[c] = ax - px;
+          im[c] = ay - py;
+          re[b] = ex + qx;
+          im[b] = ey + qy;
+          re[d] = ex - qx;
+          im[d] = ey - qy;
         }
     }
+    if (len <= n) stages(re, im, tc, ts, sg, n, 0, n, len, len);
     if (inv)
       for (let i = 0; i < n; i++) {
         re[i] /= n;
@@ -1067,8 +1132,8 @@ const Core = (() => {
     }
     return { L: outL, R: outR };
   }
-  // single reflections while walking: each is a delay, a tone and a side that slide smoothly from one step to the next.
-  // tracks: { s, p } from step s, with four numbers a step: delay in seconds, gain, side, treble in dB
+  // single reflections while walking: each is a delay and a tone in one ear that slide smoothly from one step to the next.
+  // tracks: { s, c, p } from step s in channel c, with three numbers a step: delay in seconds, gain, treble in dB
   function glides(x, len, sr, step, tracks) {
     const L = new Float32Array(len),
       R = new Float32Array(len),
@@ -1076,9 +1141,10 @@ const Core = (() => {
       cw = Math.cos(w0),
       al = Math.sin(w0) * Math.SQRT1_2,
       BL = 64;
-    for (const { s, p } of tracks) {
-      const n = p.length / 4,
-        at = (i, k) => (k === 1 && (i < 0 || i >= n) ? 0 : p[Math.max(0, Math.min(n - 1, i)) * 4 + k]);
+    for (const { s, c, p } of tracks) {
+      const n = p.length / 3,
+        out = c ? R : L,
+        at = (i, k) => (k === 1 && (i < 0 || i >= n) ? 0 : p[Math.max(0, Math.min(n - 1, i)) * 3 + k]);
       let z1 = 0,
         z2 = 0;
       for (let i = -1; i < n; i++) {
@@ -1089,7 +1155,7 @@ const Core = (() => {
           const e = Math.min(to, b + BL),
             f = (b - from) / N,
             mix = (k) => at(i, k) + (at(i + 1, k) - at(i, k)) * f,
-            A = Math.pow(10, mix(3) / 40),
+            A = Math.pow(10, mix(2) / 40),
             r = 2 * Math.sqrt(A) * al,
             a0 = A + 1 - (A - 1) * cw + r,
             b0 = (A * (A + 1 + (A - 1) * cw + r)) / a0,
@@ -1100,9 +1166,7 @@ const Core = (() => {
             d0 = at(i, 0) * sr,
             dd = (at(i + 1, 0) * sr - d0) / N,
             g0 = at(i, 1),
-            dg = (at(i + 1, 1) - g0) / N,
-            p0 = at(i, 2),
-            dp = (at(i + 1, 2) - p0) / N;
+            dg = (at(i + 1, 1) - g0) / N;
           for (let j = b; j < e; j++) {
             const u = j - from,
               y = j - (d0 + dd * u),
@@ -1112,34 +1176,26 @@ const Core = (() => {
               o = b0 * v + z1;
             z1 = b1 * v - a1 * o + z2;
             z2 = b2 * v - a2 * o;
-            const t = ((p0 + dp * u + 1) * Math.PI) / 4,
-              g = (g0 + dg * u) * o;
-            L[j] += g * Math.cos(t);
-            R[j] += g * Math.sin(t);
+            out[j] += (g0 + dg * u) * o;
           }
         }
       }
     }
     return { L, R };
   }
-  const EDGE = [250, 1000, 2828, 5657],
-    SH = [0.02, 0.12, 0.28, 0.4, 0.5];
+  const EDGE = [250, 1000, 2828, 5657];
   const ramp = (f, c) => {
     const x = Math.log2(Math.max(f, 1e-3) / c) + 0.5;
     return x <= 0 ? 0 : x >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * x);
   };
-  // ---- contributions -> stereo impulse response. az: where the source points. head: where the listener faces.
+  // ---- contributions -> stereo impulse response. az: where the source points. rig: how the two mics are set up.
   function synth(sol, o) {
     const { D, n } = sol,
       sr = o.sr,
       pw = o.pat,
-      pm = o.mic || null,
-      mx = Math.cos(o.maz || 0),
-      my = Math.sin(o.maz || 0),
+      caps = capsules(o.rig),
       ax = Math.cos(o.az),
       ay = Math.sin(o.az),
-      rx = Math.sin(o.head),
-      ry = -Math.cos(o.head),
       skip = o.skip;
     const maxN = Math.ceil((o.maxT || 6) * sr),
       PRE = 1024,
@@ -1149,8 +1205,7 @@ const Core = (() => {
       eb = new Float64Array(2000),
       es = 2000 / (o.maxT || 6);
     const G = new Float32Array(n * NB),
-      l = [0, 0, 0],
-      f = [0, 0, 0];
+      l = [0, 0, 0];
     let tot = 0,
       tMax = 0;
     for (let i = 0; i < n; i++) {
@@ -1158,11 +1213,9 @@ const Core = (() => {
         t = D[p];
       l[0] = D[p + 6];
       l[1] = D[p + 7];
-      f[0] = D[p + 9];
-      f[1] = D[p + 10];
       let m = 0;
       for (let b = 0; b < NB; b++) {
-        const g = D[p + 1 + b] * (pw ? sendGain(pw, l, ax, ay, b) : 1) * (pm ? sendGain(pm, f, mx, my, b) : 1);
+        const g = D[p + 1 + b] * (pw ? sendGain(pw, l, ax, ay, b) : 1);
         G[i * NB + b] = g;
         if (b === 1) m = g * g;
       }
@@ -1193,15 +1246,16 @@ const Core = (() => {
         if (skip && skip.has(i)) continue;
         const g = G[i * NB + b],
           p = i * 12,
-          sd = D[p + 9] * rx + D[p + 10] * ry,
+          fx = D[p + 9],
+          fy = D[p + 10],
           t = D[p];
         for (let ch = 0; ch < 2; ch++) {
-          const s = ch ? sd : -sd,
-            x = (t - 0.00032 * s) * sr + PRE,
+          const c = caps[ch],
+            x = (t - (c.ox * fx + c.oy * fy) / C) * sr + PRE,
             k = Math.floor(x);
           if (k < 0 || k >= len + PRE) continue;
           const f = x - k,
-            v = g * (1 + SH[b] * s) * 0.94,
+            v = g * hear(c, fx, fy, b),
             A = ch ? im : re;
           A[k] += v * (1 - f);
           A[k + 1] += v * f;
@@ -1249,27 +1303,24 @@ const Core = (() => {
     // the clearest single reflections, for gliding while walking
     const { D } = sol,
       pw = o.pat,
-      pm = o.mic || null,
-      mx = Math.cos(o.maz || 0),
-      my = Math.sin(o.maz || 0),
+      caps = capsules(o.rig),
       ax = Math.cos(o.az),
       ay = Math.sin(o.az),
-      rx = Math.sin(o.head),
-      ry = -Math.cos(o.head),
       out = [];
     for (const p of sol.list) {
       if (out.length >= max) break;
       if (p.order > 3 || p.t > 0.9) continue;
       const q = p.i * 12,
         l = [D[q + 6], D[q + 7], 0],
-        mg = sendGain(pm, [D[q + 9], D[q + 10], 0], mx, my, 1);
+        fx = D[q + 9],
+        fy = D[q + 10],
+        lo = D[q + 2] * sendGain(pw, l, ax, ay, 1),
+        hi = D[q + 4] * sendGain(pw, l, ax, ay, 3);
       out.push({
         key: p.key,
         i: p.i,
-        t: p.t,
-        lo: D[q + 2] * sendGain(pw, l, ax, ay, 1) * mg,
-        hi: D[q + 4] * sendGain(pw, l, ax, ay, 3) * mg,
-        side: D[q + 9] * rx + D[q + 10] * ry,
+        // left and right: arrival time, low and high level
+        ch: caps.map((c) => [p.t - (c.ox * fx + c.oy * fy) / C, lo * hear(c, fx, fy, 1), hi * hear(c, fx, fy, 3)]),
       });
     }
     return out;
@@ -1278,9 +1329,8 @@ const Core = (() => {
     // energy over time, decay time, strongest returns
     const { D, n } = sol,
       pw = o.pat,
-      pm = o.mic || null,
-      mx = Math.cos(o.maz || 0),
-      my = Math.sin(o.maz || 0),
+      caps = capsules(o.rig),
+      both = (x, y) => (o.rig.ears ? 1 : Math.hypot(hear(caps[0], x, y, 1), hear(caps[1], x, y, 1)) * Math.SQRT1_2),
       ax = Math.cos(o.az),
       ay = Math.sin(o.az),
       BIN = 0.002,
@@ -1293,7 +1343,7 @@ const Core = (() => {
         k = (D[p] / BIN) | 0;
       if (k >= M) continue;
       const l = [D[p + 6], D[p + 7], 0],
-        mg = sendGain(pm, [D[p + 9], D[p + 10], 0], mx, my, 1),
+        mg = both(D[p + 9], D[p + 10]),
         a = D[p + 2] * sendGain(pw, l, ax, ay, 1) * mg,
         h = D[p + 4] * sendGain(pw, l, ax, ay, 3) * mg;
       lo[k] += a * a;
@@ -1314,7 +1364,7 @@ const Core = (() => {
     const strong = [];
     for (const p of sol.list.slice(0, 400)) {
       const q = p.i * 12,
-        g = D[q + 2] * sendGain(pw, [D[q + 6], D[q + 7], 0], ax, ay, 1) * sendGain(pm, [D[q + 9], D[q + 10], 0], mx, my, 1);
+        g = D[q + 2] * sendGain(pw, [D[q + 6], D[q + 7], 0], ax, ay, 1) * both(D[q + 9], D[q + 10]);
       strong.push({ t: p.t, g });
     }
     strong.sort((a, b) => b.g - a.g);
@@ -1350,7 +1400,9 @@ const Core = (() => {
     stats,
     SOURCES,
     MICS,
-    micPattern,
+    PAIRS,
+    capsules,
+    hear,
     pattern,
     sendGain,
     fft,
@@ -1359,19 +1411,32 @@ const Core = (() => {
   };
 })();
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  let sol = null,
-    solId = -1;
+  // traces of the space are kept, so turning a mic does not mean tracing again. The oldest go first
+  const kept = new Map(),
+    ROOM = (navigator.deviceMemory || 4) >= 8 ? 60e6 : 20e6;
+  function trace(m) {
+    let sol = m.kind === 'synth' && kept.get(m.sol);
+    if (!sol) sol = Core.solve(m.parts, m.src, m.lis, m.o);
+    if (m.kind !== 'synth') return sol;
+    kept.delete(m.sol);
+    kept.set(m.sol, sol);
+    let size = 0;
+    for (const v of kept.values()) size += v.D.byteLength;
+    for (const [k, v] of kept) {
+      if (size <= ROOM || kept.size === 1) break;
+      size -= v.D.byteLength;
+      kept.delete(k);
+    }
+    return sol;
+  }
   self.onmessage = ({ data: m }) => {
     try {
       if (m.kind === 'conv' || m.kind === 'glide') {
         const y = m.kind === 'conv' ? Core.convolve(m.x, m.L, m.R) : Core.glides(m.x, m.o.len, m.o.sr, m.o.step, m.o.tracks);
         return self.postMessage({ id: m.id, L: y.L, R: y.R }, [y.L.buffer, y.R.buffer]);
       }
-      const o = m.o;
-      if (m.kind === 'solve' || solId !== m.sol) {
-        sol = Core.solve(m.parts, m.src, m.lis, o);
-        solId = m.sol;
-      }
+      const o = m.o,
+        sol = trace(m);
       const ea = o.early ? Core.early(sol, o, o.early) : null;
       if (ea) o.skip = new Set(ea.map((e) => e.i));
       const ir = Core.synth(sol, o);
@@ -1385,7 +1450,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
           st: Core.stats(sol, o),
           ea,
           direct: sol.direct,
-          pk: ea ? Math.hypot(ir.pk, 2 * Math.hypot(...ea.map((e) => e.lo))) : ir.pk,
+          pk: ea ? Math.hypot(ir.pk, 2 * Math.hypot(...ea.map((e) => (e.ch[0][1] + e.ch[1][1]) / 2))) : ir.pk,
           pf: ir.pf,
         },
         [ir.L.buffer, ir.R.buffer],

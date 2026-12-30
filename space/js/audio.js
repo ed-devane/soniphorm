@@ -1,7 +1,7 @@
 // Live sound: a queue of calculations sent to workers, then cross-fades between their responses.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp } from './spaces.js';
-import { pat, mpat, micAz, save } from './state.js';
+import { pat, rig, save } from './state.js';
 import { geo, here } from './view.js';
 import { rlen, along, nowBox, makeProfile, drawProfile } from './route.js';
 import { synthSound } from './sounds.js';
@@ -16,7 +16,8 @@ let ac = null,
   sounds = {},
   fileBuf = null,
   testKind = 'clap';
-const POOL = [];
+const POOL = [],
+  owner = new Map(); // which worker holds which trace
 const cores = navigator.hardwareConcurrency || 2; // usually twice the real number
 const nW = clamp(cores >> 1, 1, 6);
 const most = () => (playing ? clamp(cores >> 2, 1, 2) : nW); // while sound plays, leave room for it or it breaks up
@@ -47,6 +48,7 @@ for (let i = 0; i < nW; i++) {
       errMsg = data.err;
       console.error(data.err);
     }
+    if (j && j.kind === 'synth' && !data.err) owner.set(j.sol, w.i);
     if (j && !j.dead) j.cb(data);
     pump();
   };
@@ -71,7 +73,6 @@ let seq = { v: 0, kind: 'build', ir: new Map(), n: 0 },
   live = new Map(),
   lastSt = null;
 const lisOf = (s, p) => (s.carry ? [p[0], p[1], Z] : [s.lis[0], s.lis[1], Z]);
-const headB = (s) => (s.carry ? 90 * RAD : Math.atan2(s.src[1] - s.lis[1], s.src[0] - s.lis[0]));
 let deb = 0,
   waiting = false;
 // is every place on the route worked out, for the space as it is now?
@@ -111,7 +112,7 @@ function startBuild(v) {
     solId = app.solN++;
   }
   const sol = solId, // the worker keeps this trace, so turning the mic or changing a pattern does not redo it
-    n = pat(s) || (s.carry && mpat(s)) ? 360 / STEP : 1,
+    n = pat(s) || s.carry ? 360 / STEP : 1,
     next = { v, kind: 'build', ir: new Map(), n, wet: 0 };
   const job = (i, first) => ({
     tag: 'live',
@@ -121,7 +122,7 @@ function startBuild(v) {
     parts: s.parts,
     src: [...s.src, Z],
     lis: lisOf(s, s.src),
-    o: { sr: SR(), pat: pat(s), mic: mpat(s), maz: micAz(s, i * STEP * RAD), az: i * STEP * RAD, head: headB(s), budget: 9e5, maxT: 6 },
+    o: { sr: SR(), pat: pat(s), rig: rig(s, i * STEP * RAD), az: i * STEP * RAD, budget: 9e5, maxT: 6 },
     cb: (d) => {
       if (d.err) return;
       d.wet = d.st.wet;
@@ -150,6 +151,8 @@ const stops = (s, max) => {
     n = clamp(Math.ceil(T), 1, max);
   return { T, n, at: (i) => along((T * i) / n, s) };
 };
+let walkKey = '',
+  walkIds = [];
 function startWalk(v) {
   const s = copy(app.scene),
     W = stops(s, small ? 24 : 48),
@@ -157,6 +160,12 @@ function startWalk(v) {
   for (let i = 0; i <= W.n; i++) {
     const q = W.at(i);
     next.on = Math.max(next.on, directTo(s, q.p, q.a, geo).on);
+  }
+  const key = JSON.stringify([s.parts, s.carry || s.lis, W.n, walkPath(s)]);
+  if (key !== walkKey) {
+    walkKey = key;
+    walkIds = Array.from({ length: W.n + 1 }, () => app.solN++);
+    owner.clear();
   }
   seq = next;
   $('go').disabled = false;
@@ -170,18 +179,17 @@ function startWalk(v) {
     const q = W.at(i);
     queue.push({
       tag: 'live',
-      kind: 'solve',
-      sol: app.solN++,
+      kind: 'synth',
+      sol: walkIds[i],
+      w: owner.get(walkIds[i]), // the worker that already traced this place, if any
       parts: s.parts,
       src: [...q.p, Z],
       lis: lisOf(s, q.p),
       o: {
         sr: SR(),
         pat: pat(s),
-        mic: mpat(s),
-        maz: micAz(s, q.a),
+        rig: rig(s, q.a),
         az: q.a,
-        head: s.carry ? q.h : Math.atan2(s.route[0][1] - s.lis[1], s.route[0][0] - s.lis[0]),
         budget: 4e5,
         maxT: 5,
         early: 20,
@@ -198,24 +206,55 @@ function startWalk(v) {
   });
   pump();
 }
+// Direct sound to each mic: distance, what is in the way, which way the source faces and which way the mic does.
+// m: metres. ch: left and right, each { g: gain, sh: treble in dB, t: delay in seconds }
 function directTo(s, p, az, G0) {
-  // direct sound to the mic: distance, what is in the way, and which way the source faces
-  if (s.carry) return { g: 1, sh: 0, m: 0, on: 1 };
+  const same = { g: 1, on: 1, m: 0, ch: [0, 1].map(() => ({ g: 1, sh: 0, t: 0 })) };
+  if (s.carry) return same;
   const v = [s.lis[0] - p[0], s.lis[1] - p[1]],
     m = Math.hypot(...v);
-  if (m < 0.3) return { g: 1, sh: 0, m: 0, on: 1 };
+  if (m < 0.3) return same;
   const u = [v[0] / m, v[1] / m, 0],
-    h = K.hit(G0, p[0], p[1], Z, u[0], u[1], 0);
-  if (h && h.t < m - 0.01) return { g: 0, sh: 0, m, on: 0 };
-  const pt = pat(s),
+    h = K.hit(G0, p[0], p[1], Z, u[0], u[1], 0),
+    open = !(h && h.t < m - 0.01),
+    pt = pat(s),
     c = Math.cos(az),
     d = Math.sin(az),
     lo = K.sendGain(pt, u, c, d, 1),
     hi = K.sendGain(pt, u, c, d, 3),
-    on = 1 / Math.max(1, m),
-    ma = micAz(s, az),
-    heard = K.sendGain(mpat(s), [-u[0], -u[1], 0], Math.cos(ma), Math.sin(ma), 1);
-  return { g: lo * on * heard, sh: 20 * Math.log10(hi / lo) - (K.AIR[3] - K.AIR[1]) * m, m, on };
+    ch = K.capsules(rig(s, az)).map((k) => {
+      const x = p[0] - s.lis[0] - k.ox,
+        y = p[1] - s.lis[1] - k.oy,
+        r = Math.max(0.05, Math.hypot(x, y)),
+        l = K.hear(k, x / r, y / r, 1),
+        t = K.hear(k, x / r, y / r, 3);
+      return {
+        g: open ? (lo * l) / Math.max(1, r) : 0,
+        sh: clamp(20 * Math.log10((hi * Math.max(1e-3, Math.abs(t))) / (lo * Math.max(1e-3, Math.abs(l)))) - (K.AIR[3] - K.AIR[1]) * r, -36, 6),
+        t: r / 343,
+      };
+    });
+  return { g: Math.abs(ch[0].g + ch[1].g) / 2, on: open ? 1 / Math.max(1, m) : 0, m, ch };
+}
+// the direct sound as audio nodes, one line for each mic
+function directPair(cx) {
+  const N = { in: cx.createGain(), out: cx.createChannelMerger(2) };
+  N.ch = [0, 1].map((c) => {
+    const n = { dl: cx.createDelay(2), sh: cx.createBiquadFilter(), g: cx.createGain() };
+    n.sh.type = 'highshelf';
+    n.sh.frequency.value = 1600;
+    n.g.gain.value = 0;
+    N.in.connect(n.dl).connect(n.sh).connect(n.g).connect(N.out, 0, c);
+    return n;
+  });
+  // set(d, gain, fn): hands every control and its value to fn
+  N.set = (d, gain, fn) =>
+    N.ch.forEach((n, c) => {
+      fn(n.g.gain, d.ch[c].g * gain);
+      fn(n.sh.gain, d.ch[c].sh);
+      fn(n.dl.delayTime, d.ch[c].t);
+    });
+  return N;
 }
 const micGain = (s, wet, on) => Math.min(40, 1 / Math.sqrt(on * on + wet + 1e-9)); // like setting the preamp: far mics are turned up. It must not follow the level sliders, or it would undo them
 const dbGain = (v) => (v <= -40 ? 0 : Math.pow(10, v / 20)),
@@ -245,9 +284,7 @@ function levels() {
   G.far.gain.setTargetAtTime(on ? farGain(app.scene, way) : 1, t, 0.04);
   G.tone.frequency.setTargetAtTime(on ? farTone(app.scene, way) : 20000, t, 0.04);
   G.wet.gain.setTargetAtTime(g * spaceGain(app.scene), t, 0.04);
-  G.dry.gain.setTargetAtTime(g * d.g * directGain(app.scene), t, 0.04);
-  G.dsh.gain.setTargetAtTime(d.sh, t, 0.04);
-  G.dl.delayTime.setTargetAtTime(d.m / 343, t, 0.04);
+  G.dry.set(d, g * directGain(app.scene), (p, v) => p.setTargetAtTime(v, t, 0.04));
   const wg = g * spaceGain(app.scene),
     dg = app.scene.carry ? 0 : g * d.g * directGain(app.scene),
     top = Math.max(0, ...weights().map(([i]) => (seq.ir.get(i) || { pk: 0 }).pk));
@@ -394,29 +431,18 @@ function blend(q, d) {
     f = x - a,
     A = q.ir.get(a),
     B = q.ir.get(b);
-  if (A) A.ea.forEach((e) => m.set(e.key, { ...e, w: B && a !== b ? 1 - f : 1, solo: true }));
+  if (A) A.ea.forEach((e) => m.set(e.key, { ch: e.ch, w: B && a !== b ? 1 - f : 1 }));
   if (B && b !== a)
     B.ea.forEach((e) => {
       const p = m.get(e.key);
-      if (p)
-        m.set(e.key, {
-          key: e.key,
-          t: p.t + (e.t - p.t) * f,
-          lo: p.lo + (e.lo - p.lo) * f,
-          hi: p.hi + (e.hi - p.hi) * f,
-          side: p.side + (e.side - p.side) * f,
-          w: 1,
-        });
-      else m.set(e.key, { ...e, w: A ? f : 1 });
+      if (p) m.set(e.key, { ch: p.ch.map((u, c) => u.map((v, i) => v + (e.ch[c][i] - v) * f)), w: 1 });
+      else m.set(e.key, { ch: e.ch, w: A ? f : 1 });
     });
   return m;
 }
-const glideTo = (e) => [
-  e.t,
-  e.lo * e.w * 1.33,
-  clamp(e.side * 0.75, -1, 1),
-  clamp(20 * Math.log10(Math.max(1e-4, e.hi / Math.max(1e-9, e.lo))), -36, 6),
-];
+// left and right: delay, gain, treble
+const glideTo = (e) =>
+  e.ch.map(([t, lo, hi]) => [t, lo * e.w, clamp(20 * Math.log10(Math.max(1e-4, Math.abs(hi) / Math.max(1e-9, Math.abs(lo)))), -36, 6)]);
 let aimT = 0;
 function aim() {
   save();
@@ -452,9 +478,7 @@ function ensure() {
     tone: ac.createBiquadFilter(),
     far: ac.createGain(),
     bus: ac.createGain(),
-    dry: ac.createGain(),
-    dsh: ac.createBiquadFilter(),
-    dl: ac.createDelay(2),
+    dry: directPair(ac),
     wet: ac.createGain(),
     out: ac.createGain(),
     lim: ac.createDynamicsCompressor(),
@@ -464,9 +488,8 @@ function ensure() {
   G.tone.Q.value = -3;
   G.tone.frequency.value = 20000;
   G.tone.connect(G.far).connect(G.bus);
-  G.dsh.type = 'highshelf';
-  G.dsh.frequency.value = 1600;
-  G.bus.connect(G.dl).connect(G.dsh).connect(G.dry).connect(G.out);
+  G.bus.connect(G.dry.in);
+  G.dry.out.connect(G.out);
   G.wet.connect(G.out);
   G.out.gain.value = 0; // playSound opens it, so Walk can never hear the live side
   G.lim.threshold.value = -4;
@@ -480,7 +503,7 @@ function ensure() {
   G.fb = N.fb;
   G.fbd = ac.createGain();
   G.wet.connect(N.in);
-  G.dry.connect(G.fbd).connect(N.in);
+  G.dry.out.connect(G.fbd).connect(N.in);
   N.sat.connect(G.bus);
 }
 function mute() {
@@ -581,10 +604,10 @@ export {
   live,
   lastSt,
   lisOf,
-  headB,
   changed,
   stops,
   directTo,
+  directPair,
   micGain,
   spaceGain,
   directGain,

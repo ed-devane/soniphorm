@@ -1,7 +1,7 @@
 // Send a sound through the space and save the result.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, PRE, card } from './spaces.js';
-import { fresh, pat, mpat, micAz } from './state.js';
+import { fresh, pat, rig } from './state.js';
 import { slider, bind, mps } from './controls.js';
 import { rlen, along, pt } from './route.js';
 import { walkPath } from './path.js';
@@ -14,7 +14,7 @@ import {
   copy,
   STEP,
   lisOf,
-  headB,
+  directPair,
   stops,
   directTo,
   micGain,
@@ -97,7 +97,7 @@ function rReady() {
   const busy = !$('rStop').hidden,
     s = rScene(),
     ok = s.parts.length > 0,
-    same = rMove === 'spin' && !pat(s) && !(s.carry && mpat(s));
+    same = rMove === 'spin' && !pat(s) && !s.carry;
   $('rGo').disabled = !app.rSound || busy || !ok;
   if (!busy)
     $('rMsg').textContent = !ok
@@ -216,7 +216,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
       done++;
       prog(f0 + ((f1 - f0) * done) / n);
     };
-  const O = { sr, pat: pat(s), mic: mpat(s), maxT: 8 };
+  const O = { sr, pat: pat(s), maxT: 8 };
   if (pre) res.push(...pre);
   else if (move === 'walk')
     await Promise.all(
@@ -231,8 +231,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
             ...O,
             budget: 9e5,
             az: q.a,
-            maz: micAz(s, q.a),
-            head: s.carry ? q.h : Math.atan2(s.route[0][1] - s.lis[1], s.route[0][0] - s.lis[0]),
+            rig: rig(s, q.a),
             early: 24,
           },
         }).then((d) => {
@@ -253,7 +252,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
         sol,
         src: [...s.src, Z],
         lis: lisOf(s, s.src),
-        o: { ...O, budget: 4e6, maxRays: 150000, az, maz: micAz(s, az), head: headB(s) },
+        o: { ...O, budget: 4e6, maxRays: 150000, az, rig: rig(s, az) },
       });
       if (dead()) return null;
       tick2(ks.length, 0, 0.7);
@@ -286,29 +285,25 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
     const q = oc.createBufferSource(),
       bus = oc.createGain(),
       wet = oc.createGain(),
-      dl = oc.createDelay(2),
-      sh = oc.createBiquadFilter(),
-      dg = oc.createGain(),
+      dp = directPair(oc),
+      dG = dry ? mg * directGain(s) : 0,
       out2 = oc.createGain(),
       F = loop(oc);
     q.buffer = sb;
     wet.gain.value = g;
-    dl.delayTime.value = D.m / 343;
-    sh.type = 'highshelf';
-    sh.frequency.value = 1600;
-    sh.gain.value = D.sh;
-    dg.gain.value = dry ? mg * D.g * directGain(s) : 0;
+    dp.set(D, dG, (p, v) => (p.value = v));
     q.connect(bus);
     bus
       .connect(new ConvolverNode(oc, { disableNormalization: true, buffer: ib }))
       .connect(wet)
       .connect(out2);
-    bus.connect(dl).connect(sh).connect(dg).connect(out2);
+    bus.connect(dp.in);
+    dp.out.connect(out2);
     out2.connect(oc.destination);
     wet.connect(F.in);
-    if (!s.carry) dg.connect(F.in);
+    if (!s.carry) dp.out.connect(F.in);
     F.sat.connect(bus);
-    const k0 = loopGain(s, g * r.pk + (s.carry ? 0 : dg.gain.value));
+    const k0 = loopGain(s, g * r.pk + (s.carry ? 0 : dG * D.g));
     F.fb.gain.setValueAtTime(k0, 0);
     F.fb.gain.setValueAtTime(k0, N0 / sr);
     F.fb.gain.linearRampToValueAtTime(0, N0 / sr + 0.3); // the loop opens when the sound ends, and the space rings out
@@ -384,28 +379,19 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
   xb.copyToChannel(x, 0);
   const q = oc.createBufferSource();
   q.buffer = xb;
-  const dg = oc.createGain();
-  q.connect(dg).connect(oc.destination);
+  const dp = directPair(oc);
+  q.connect(dp.in);
+  dp.out.connect(oc.destination);
   const D = dry ? mg * directGain(s) : 0;
-  const f = oc.createBiquadFilter();
-  f.type = 'highshelf';
-  f.frequency.value = 1600;
-  q.disconnect(dg);
-  const dl = oc.createDelay(2);
-  q.connect(dl).connect(f).connect(dg);
   const face = (t) =>
       move === 'walk' ? along(Math.min(T, t * s.speed), s) : { p: s.src, a: s.rot * RAD + (move === 'spin' ? (t / turn) * 2 * Math.PI : 0) },
     at0 = directTo(s, face(0).p, face(0).a, geoR);
-  dg.gain.setValueAtTime(at0.g * D, 0);
-  f.gain.setValueAtTime(at0.sh, 0);
-  dl.delayTime.setValueAtTime(at0.m / 343, 0);
+  dp.set(at0, D, (p, v) => p.setValueAtTime(v, 0));
   if (move !== 'still')
     for (let t = 0.05; t < dur; t += 0.05) {
       const w = face(t),
         e = directTo(s, w.p, w.a, geoR);
-      dg.gain.linearRampToValueAtTime(e.g * D, t);
-      f.gain.linearRampToValueAtTime(e.sh, t);
-      dl.delayTime.linearRampToValueAtTime(e.m / 343, t);
+      dp.set(e, D, (p, v) => p.linearRampToValueAtTime(v, t));
     }
   if (move === 'walk') {
     const sq = { kind: 'walk', T, n: stopsN.length, ir: new Map(res.map((r, i) => [i, r])) },
@@ -414,12 +400,12 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
     for (let i = 1; i * 0.05 < dur; i++)
       for (const [k, e] of blend(sq, Math.min(T, i * 0.05 * s.speed))) {
         let v = vs.get(k);
-        if (!v || v.s + v.p.length / 4 !== i) {
-          v = { s: i, p: [] };
+        if (!v || v[0].s + v[0].p.length / 3 !== i) {
+          v = [0, 1].map((c) => ({ s: i, c, p: [] }));
           vs.set(k, v);
-          tracks.push(v);
+          tracks.push(...v);
         }
-        v.p.push(...glideTo(e));
+        glideTo(e).forEach((a, c) => v[c].p.push(...a));
       }
     const n = 6;
     await Promise.all(

@@ -1,7 +1,7 @@
 // The wireframe: turns the scene into lines, hides or blurs what is behind, draws markers and handles.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, snap } from './spaces.js';
-import { norm, pat, mpat, micAz, part } from './state.js';
+import { norm, pat, rig, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
 import { walkPath } from './path.js';
@@ -571,25 +571,38 @@ function draw() {
   g.strokeStyle = '#fff';
   g.lineWidth = 2;
   g.stroke();
-  if (mpat(shown())) {
-    const q = micTip(c);
-    g.strokeStyle = '#15803d';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(...m);
-    g.lineTo(...q);
-    g.stroke();
-    if (app.mode !== 'render') {
-      g.fillStyle = '#fff';
+  const q = micTip(c),
+    pair = rig(shown(), here().a);
+  g.strokeStyle = '#15803d';
+  if (pair.ang > 0.05) {
+    // which way the left and right mic point
+    const l = Math.hypot(q[0] - m[0], q[1] - m[1]),
+      o = proj(c, 0, 0, Z);
+    g.lineWidth = 2;
+    for (const k of K.capsules(pair)) {
+      const t = proj(c, k.ax, k.ay, Z),
+        n = (l * 1.1) / (Math.hypot(t[0] - o[0], t[1] - o[1]) || 1);
       g.beginPath();
-      g.arc(...q, 5, 0, 7);
-      g.fill();
-      g.lineWidth = 2;
+      g.moveTo(...m);
+      g.lineTo(m[0] + (t[0] - o[0]) * n, m[1] + (t[1] - o[1]) * n);
       g.stroke();
     }
-    g.strokeStyle = '#fff';
-    g.lineWidth = 2;
   }
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(...m);
+  g.lineTo(...q);
+  g.stroke();
+  if (app.mode !== 'render') {
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.arc(...q, 5, 0, 7);
+    g.fill();
+    g.lineWidth = 2;
+    g.stroke();
+  }
+  g.strokeStyle = '#fff';
+  g.lineWidth = 2;
   g.fillStyle = '#15803d';
   g.beginPath();
   g.arc(...m, 13, 0, 7);

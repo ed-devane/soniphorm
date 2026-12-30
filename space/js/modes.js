@@ -2,7 +2,7 @@
 import { app } from './app.js';
 import { $ } from './spaces.js';
 import { V, rebuild, fit, redraw, draw } from './view.js';
-import { panel, syncRot } from './panels.js';
+import { panel, syncRot, syncMic } from './panels.js';
 import { rlen, nowId, nowBox, makeProfile, drawProfile } from './route.js';
 import { kill, changed, apply, aim, stopSound, mute } from './audio.js';
 import { cards, preview, rReady } from './render.js';
@@ -107,6 +107,7 @@ function tick(t) {
   if (app.dirty && V.ok) {
     app.dirty = false;
     draw();
+    syncMic();
   }
   requestAnimationFrame(tick);
 }

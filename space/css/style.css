@@ -610,3 +610,13 @@ audio {
     display: none;
   }
 }
+.dial {
+  max-width: 260px;
+  margin: 0 auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.dial:active {
+  cursor: grabbing;
+}
