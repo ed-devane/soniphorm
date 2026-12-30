@@ -1212,9 +1212,12 @@ const Core = (() => {
     return x <= 0 ? 0 : x >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * x);
   };
   // Echo tail: the first 50 ms after the first echo tell the ear where a sound is, the rest comes from all round and hides it.
-  // Returns the level for an echo by its time; r.tail is the level of the late ones
+  // Returns the level for an echo by its time; r.tail is the level of the late ones close to the mic. Further away, or round
+  // a corner, they come back up: from 12 m the reverb is at its full, true level, as in a real space.
   function fading(sol, r) {
-    const tail = r.tail === undefined ? 1 : r.tail;
+    const way = sol.bent ? sol.bent.t * C : sol.direct.d,
+      near = Math.max(0, Math.min(1, (12 - way) / 9)),
+      tail = r.tail === undefined ? 1 : Math.pow(r.tail, near);
     if (sol.first === undefined) {
       sol.first = Infinity;
       for (let i = 0; i < sol.n; i++) sol.first = Math.min(sol.first, sol.D[i * 12]);

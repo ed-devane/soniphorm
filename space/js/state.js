@@ -44,7 +44,7 @@ const fresh = (id) => {
     ang: 90, // degrees between them, for the setups that let you choose
     gap: 0.6, // metres apart, for a spaced pair
     auto: true, // the mic aims itself across the walk
-    tail: -9, // dB: level of the late echoes, which come from all round
+    tail: -9, // dB: level of the late echoes when the source is close to the mic
     mic: 'omni',
     dist: 50, // extra loss with distance: 0 is true to life
     level: 0,
@@ -71,7 +71,7 @@ const rig = (s, az) => {
     az: micAz(s, az),
     ang: (s.pair === 'xy' || s.pair === 'ab' ? s.ang : P.ang) * RAD,
     gap: s.pair === 'ab' ? s.gap : P.gap,
-    tail: s.tail <= -30 ? 0 : Math.pow(10, s.tail / 20),
+    tail: Math.pow(10, s.tail / 20),
   };
 };
 const pat = (s) => K.pattern(s.source, s.amt);

@@ -120,7 +120,7 @@ function polar(pt = pat(app.scene)) {
   return `<svg viewBox="0 0 270 144" role="img" aria-label="Polar plot: ${name} source" style="width:100%;display:block" fill="none"><g stroke="#cfcfcf"><circle cx="80" cy="72" r="62"/><circle cx="80" cy="72" r="41.3"/><circle cx="80" cy="72" r="20.7"/><path d="M80 10V134M18 72H142"/></g>${curves.map(([b, col]) => `<path d="${line(b)}" stroke="${col}" stroke-width="2"/>`).join('')}${curves.map(([, col, t], i) => `<path d="M160 ${46 + i * 26}h18" stroke="${col}" stroke-width="3"/><text x="186" y="${50 + i * 26}" fill="#111" font-size="13">${t}</text>`).join('')}<text x="160" y="128" fill="#555" font-size="12">Rings: 10 dB</text></svg>`;
 }
 const distT = (v) => (v ? v + '%' : 'True to life');
-const tailT = (v) => (v <= -30 ? 'Off' : v ? dB(v) : 'True to life');
+const tailT = (v) => (v ? dB(v) : 'True to life');
 const gapT = (v) => (v / 100).toFixed(1) + ' m';
 function micBox() {
   const s = app.scene,
@@ -146,7 +146,7 @@ function sourceBox() {
     .map((k) => `<button data-src="${k}" aria-pressed="${k === app.scene.source}">${K.SOURCES[k].n}</button>`)
     .join(
       '',
-    )}</div><p class="hint">${K.SOURCES[app.scene.source].eg}</p><div id="polar">${polar()}</div>${app.scene.source === 'omni' ? '' : slider('amt', 'Focus', 0, 100, 5, app.scene.amt, pc)}${!aims ? '' : app.mode === 'build' ? slider('rot', 'Points towards', 0, 359, 1, app.scene.rot, deg) + `<button id="spin" aria-pressed="${app.spin}">Spin the source</button>` : `<label class="kv" style="align-items:center">Source points<select id="face"><option value="0">Ahead</option><option value="180">Behind</option><option value="90">Left</option><option value="-90">Right</option></select></label>`}${slider('level', 'Level of the space', -40, 24, 1, app.scene.level, dB)}${slider('dry', 'Direct sound', -40, 24, 1, app.scene.direct, dB)}${slider('tail', 'Echo tail', -30, 0, 1, app.scene.tail, tailT)}<p class="hint">Late echoes come from all round and hide where a sound is. Turn them down for a clearer left and right.</p></section>`;
+    )}</div><p class="hint">${K.SOURCES[app.scene.source].eg}</p><div id="polar">${polar()}</div>${app.scene.source === 'omni' ? '' : slider('amt', 'Focus', 0, 100, 5, app.scene.amt, pc)}${!aims ? '' : app.mode === 'build' ? slider('rot', 'Points towards', 0, 359, 1, app.scene.rot, deg) + `<button id="spin" aria-pressed="${app.spin}">Spin the source</button>` : `<label class="kv" style="align-items:center">Source points<select id="face"><option value="0">Ahead</option><option value="180">Behind</option><option value="90">Left</option><option value="-90">Right</option></select></label>`}${slider('level', 'Level of the space', -40, 24, 1, app.scene.level, dB)}${slider('dry', 'Direct sound', -40, 24, 1, app.scene.direct, dB)}${slider('tail', 'Echo tail', -30, 0, 1, app.scene.tail, tailT)}<p class="hint">Turns down late echoes when the source is near, for a clearer left and right. From about 12 m the reverb always takes over.</p></section>`;
 }
 function panel() {
   if (!app.spin) app.scene.rot = Math.round(app.scene.rot) % 360;
