@@ -1,7 +1,7 @@
 // Live sound: a queue of calculations sent to workers, then cross-fades between their responses.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp } from './spaces.js';
-import { pat, rig, save } from './state.js';
+import { pat, rig, save, autoAim } from './state.js';
 import { geo, here } from './view.js';
 import { rlen, along, nowBox, makeProfile, drawProfile } from './route.js';
 import { synthSound } from './sounds.js';
@@ -78,6 +78,7 @@ let deb = 0,
 // is every place on the route worked out, for the space as it is now?
 const settled = () => !waiting && seq.kind === 'walk' && seq.n > 0 && seq.ir.size === seq.n;
 function changed() {
+  autoAim(app.scene);
   save();
   if (app.mode === 'walk') {
     makeProfile();

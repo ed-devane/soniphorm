@@ -1,10 +1,35 @@
 // What is being edited, undo and saving. Everything several files write to lives in `app`.
 import { app } from './app.js';
 import { $, K, RAD, clamp, NAMES, PRE } from './spaces.js';
+import { walkPath } from './path.js';
 
 const norm = (d) => ((Math.round(d) % 360) + 360) % 360;
 // maz: where the mic pair points. On its own it is a direction in the space; with the source it is measured from the way the source points
 const atSource = (s) => (s.carry ? 0 : norm(Math.atan2(s.src[1] - s.lis[1], s.src[0] - s.lis[0]) / RAD));
+// Facing the place where the walk comes closest, so the source passes from one side to the other
+const across = (s) => {
+  const P = walkPath(s);
+  let best = Infinity,
+    az = s.maz;
+  for (let i = 1; i < P.length; i++) {
+    const [a, b] = [P[i - 1], P[i]],
+      ux = b[0] - a[0],
+      uy = b[1] - a[1],
+      t = clamp(((s.lis[0] - a[0]) * ux + (s.lis[1] - a[1]) * uy) / (ux * ux + uy * uy || 1), 0, 1),
+      x = a[0] + t * ux - s.lis[0],
+      y = a[1] + t * uy - s.lis[1],
+      d = Math.hypot(x, y);
+    if (d < best - 1e-6) {
+      best = d;
+      az = norm((d > 0.3 ? Math.atan2(y, x) : Math.atan2(ux, -uy)) / RAD);
+    }
+  }
+  return az;
+};
+// until someone turns the mic by hand it keeps facing across the walk
+const autoAim = (s) => {
+  if (s.auto) s.maz = s.carry ? 0 : across(s);
+};
 // the walk starts where the source stands: one position for Build, Walk and Render
 const startAtSource = (s) => {
   s.route[0] = [...s.src];
@@ -18,6 +43,8 @@ const fresh = (id) => {
     pair: 'ears', // how the two mics are set up
     ang: 90, // degrees between them, for the setups that let you choose
     gap: 0.6, // metres apart, for a spaced pair
+    auto: true, // the mic aims itself across the walk
+    tail: -9, // dB: level of the late echoes, which come from all round
     mic: 'omni',
     dist: 50, // extra loss with distance: 0 is true to life
     level: 0,
@@ -28,8 +55,10 @@ const fresh = (id) => {
     name: id,
     ...PRE[id].f(),
   };
+  startAtSource(s);
   s.maz = atSource(s);
-  return startAtSource(s);
+  autoAim(s);
+  return s;
 };
 const PSRC = (k) => (K.SOURCES[k] ? k : k === 'hyper' ? 'cardioid' : 'omni');
 const micAz = (s, az) => (s.carry ? az : 0) + s.maz * RAD;
@@ -42,6 +71,7 @@ const rig = (s, az) => {
     az: micAz(s, az),
     ang: (s.pair === 'xy' || s.pair === 'ab' ? s.ang : P.ang) * RAD,
     gap: s.pair === 'ab' ? s.gap : P.gap,
+    tail: s.tail <= -30 ? 0 : Math.pow(10, s.tail / 20),
   };
 };
 const pat = (s) => K.pattern(s.source, s.amt);
@@ -64,6 +94,12 @@ try {
       if (app.scene.mic === 'omni') s.maz = null;
     }
     if (!isFinite(s.maz) || s.maz === null) app.scene.maz = atSource(app.scene);
+    if (s.auto === undefined) {
+      // saved before the mic could aim itself: only take over if it was never turned
+      app.scene.auto = Math.abs(((app.scene.maz - atSource(app.scene) + 540) % 360) - 180) <= 3;
+      autoAim(app.scene);
+      if (s.parts.every((p) => p.type === 'wall')) app.scene.tail = 0;
+    }
     app.uid = Math.max(0, ...app.scene.parts.map((p) => p.id)) + 1;
   }
 } catch (e) {}
@@ -83,4 +119,4 @@ const mark = (tag) => {
   $('undo').disabled = false;
 };
 const part = () => app.scene.parts.find((p) => p.id === app.selected);
-export { startAtSource, norm, atSource, rig, micAz, fresh, pat, hist, save, mark, part };
+export { startAtSource, norm, atSource, autoAim, rig, micAz, fresh, pat, hist, save, mark, part };

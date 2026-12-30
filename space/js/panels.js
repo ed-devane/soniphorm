@@ -1,7 +1,7 @@
 // The parts list and the settings panel.
 import { app } from './app.js';
 import { $, K, RAD, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
-import { atSource, norm, fresh, pat, save, mark, part } from './state.js';
+import { norm, fresh, pat, save, mark, part } from './state.js';
 import { V, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
@@ -52,7 +52,6 @@ $('pal').onclick = (e) => {
     } else {
       // the first part of an empty design: put the source, the mic and the route in it
       Object.assign(app.scene, inside(n));
-      app.scene.maz = atSource(app.scene);
     }
     if (t === 'wall') {
       n.rot = 0;
@@ -121,6 +120,7 @@ function polar(pt = pat(app.scene)) {
   return `<svg viewBox="0 0 270 144" role="img" aria-label="Polar plot: ${name} source" style="width:100%;display:block" fill="none"><g stroke="#cfcfcf"><circle cx="80" cy="72" r="62"/><circle cx="80" cy="72" r="41.3"/><circle cx="80" cy="72" r="20.7"/><path d="M80 10V134M18 72H142"/></g>${curves.map(([b, col]) => `<path d="${line(b)}" stroke="${col}" stroke-width="2"/>`).join('')}${curves.map(([, col, t], i) => `<path d="M160 ${46 + i * 26}h18" stroke="${col}" stroke-width="3"/><text x="186" y="${50 + i * 26}" fill="#111" font-size="13">${t}</text>`).join('')}<text x="160" y="128" fill="#555" font-size="12">Rings: 10 dB</text></svg>`;
 }
 const distT = (v) => (v ? v + '%' : 'True to life');
+const tailT = (v) => (v <= -30 ? 'Off' : v ? dB(v) : 'True to life');
 const gapT = (v) => (v / 100).toFixed(1) + ' m';
 function micBox() {
   const s = app.scene,
@@ -128,7 +128,7 @@ function micBox() {
     d = Math.hypot(app.scene.lis[0] - p[0], app.scene.lis[1] - p[1]);
   return `<section><h2>Mic</h2><div class="two"><button id="still" aria-pressed="${!app.scene.carry}">On its own</button><button id="carry" aria-pressed="${app.scene.carry}">With the source</button></div><p class="hint">${app.scene.carry ? 'The mic moves with the source, as when you carry the amp. Drag it away to place it on its own.' : `${d.toFixed(1)} m from the source. Drag the green mic anywhere. Drop it on the source to join them.`}</p><h3>Stereo setup</h3><div class="two" role="group" aria-label="Stereo setup">${Object.keys(K.PAIRS)
     .map((k) => `<button data-pair="${k}" aria-pressed="${k === s.pair}">${K.PAIRS[k].n}</button>`)
-    .join('')}</div><p class="hint">${K.PAIRS[s.pair].eg}</p><div id="dial" class="dial" role="slider" tabindex="0" aria-label="Mic direction" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${s.maz}">${dial()}</div><p class="hint" id="dialT" style="text-align:center">${dialText()}</p><button id="dialTo">${s.carry ? 'Point the same way as the source' : 'Point at the source'}</button>${s.pair === 'xy' || s.pair === 'ab' ? slider('pang', 'Angle between them', 0, 180, 5, s.ang, deg) : ''}${s.pair === 'ab' ? slider('gap', 'Distance apart', 20, 300, 10, Math.round(s.gap * 100), gapT) : ''}${
+    .join('')}</div><p class="hint">${K.PAIRS[s.pair].eg}</p><div id="dial" class="dial" role="slider" tabindex="0" aria-label="Mic direction" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${s.maz}">${dial()}</div><p class="hint" id="dialT" style="text-align:center">${dialText()}</p>${s.carry ? '<button id="dialTo">Point the same way as the source</button>' : `<div class="two"><button id="dialAuto" aria-pressed="${s.auto}">Across the walk</button><button id="dialTo">At the source</button></div>`}${s.pair === 'xy' || s.pair === 'ab' ? slider('pang', 'Angle between them', 0, 180, 5, s.ang, deg) : ''}${s.pair === 'ab' ? slider('gap', 'Distance apart', 20, 300, 10, Math.round(s.gap * 100), gapT) : ''}${
     s.pair === 'ears'
       ? ''
       : `<h3>Pickup pattern</h3><div class="two" role="group" aria-label="Pickup pattern">${Object.keys(K.MICS)
@@ -146,7 +146,7 @@ function sourceBox() {
     .map((k) => `<button data-src="${k}" aria-pressed="${k === app.scene.source}">${K.SOURCES[k].n}</button>`)
     .join(
       '',
-    )}</div><p class="hint">${K.SOURCES[app.scene.source].eg}</p><div id="polar">${polar()}</div>${app.scene.source === 'omni' ? '' : slider('amt', 'Focus', 0, 100, 5, app.scene.amt, pc)}${!aims ? '' : app.mode === 'build' ? slider('rot', 'Points towards', 0, 359, 1, app.scene.rot, deg) + `<button id="spin" aria-pressed="${app.spin}">Spin the source</button>` : `<label class="kv" style="align-items:center">Source points<select id="face"><option value="0">Ahead</option><option value="180">Behind</option><option value="90">Left</option><option value="-90">Right</option></select></label>`}${slider('level', 'Level of the space', -40, 24, 1, app.scene.level, dB)}${slider('dry', 'Direct sound', -40, 24, 1, app.scene.direct, dB)}</section>`;
+    )}</div><p class="hint">${K.SOURCES[app.scene.source].eg}</p><div id="polar">${polar()}</div>${app.scene.source === 'omni' ? '' : slider('amt', 'Focus', 0, 100, 5, app.scene.amt, pc)}${!aims ? '' : app.mode === 'build' ? slider('rot', 'Points towards', 0, 359, 1, app.scene.rot, deg) + `<button id="spin" aria-pressed="${app.spin}">Spin the source</button>` : `<label class="kv" style="align-items:center">Source points<select id="face"><option value="0">Ahead</option><option value="180">Behind</option><option value="90">Left</option><option value="-90">Right</option></select></label>`}${slider('level', 'Level of the space', -40, 24, 1, app.scene.level, dB)}${slider('dry', 'Direct sound', -40, 24, 1, app.scene.direct, dB)}${slider('tail', 'Echo tail', -30, 0, 1, app.scene.tail, tailT)}<p class="hint">Late echoes come from all round and hide where a sound is. Turn them down for a clearer left and right.</p></section>`;
 }
 function panel() {
   if (!app.spin) app.scene.rot = Math.round(app.scene.rot) % 360;
@@ -297,6 +297,11 @@ function panel() {
         redraw();
       }),
   );
+  bind('tail', tailT, (v) => {
+    mark('tail');
+    app.scene.tail = v;
+    changed();
+  });
   bind('dist', distT, (v) => {
     mark('dist');
     app.scene.dist = v;
@@ -338,6 +343,8 @@ function panel() {
   if ($('dial')) {
     const D = $('dial'),
       turn = (v) => {
+        app.scene.auto = false;
+        if ($('dialAuto')) $('dialAuto').setAttribute('aria-pressed', false);
         app.scene.maz = v;
         changed();
         redraw();
@@ -373,6 +380,14 @@ function panel() {
       },
       { passive: false },
     );
+    if ($('dialAuto'))
+      $('dialAuto').onclick = () => {
+        mark();
+        app.scene.auto = true;
+        changed();
+        panel();
+        redraw();
+      };
     $('dialTo').onclick = () => {
       const s = app.scene,
         p = here().p;

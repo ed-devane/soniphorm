@@ -1211,12 +1211,23 @@ const Core = (() => {
     const x = Math.log2(Math.max(f, 1e-3) / c) + 0.5;
     return x <= 0 ? 0 : x >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * x);
   };
+  // Echo tail: the first 50 ms after the first echo tell the ear where a sound is, the rest comes from all round and hides it.
+  // Returns the level for an echo by its time; r.tail is the level of the late ones
+  function fading(sol, r) {
+    const tail = r.tail === undefined ? 1 : r.tail;
+    if (sol.first === undefined) {
+      sol.first = Infinity;
+      for (let i = 0; i < sol.n; i++) sol.first = Math.min(sol.first, sol.D[i * 12]);
+    }
+    return (t) => 1 + (tail - 1) * Math.max(0, Math.min(1, (t - sol.first - 0.05) / 0.05));
+  }
   // ---- contributions -> stereo impulse response. az: where the source points. rig: how the two mics are set up.
   function synth(sol, o) {
     const { D, n } = sol,
       sr = o.sr,
       pw = o.pat,
       caps = capsules(o.rig),
+      fade = fading(sol, o.rig),
       ax = Math.cos(o.az),
       ay = Math.sin(o.az),
       skip = o.skip;
@@ -1237,8 +1248,9 @@ const Core = (() => {
       l[0] = D[p + 6];
       l[1] = D[p + 7];
       let m = 0;
+      const w = fade(t);
       for (let b = 0; b < NB; b++) {
-        const g = D[p + 1 + b] * (pw ? sendGain(pw, l, ax, ay, b) : 1);
+        const g = w * D[p + 1 + b] * (pw ? sendGain(pw, l, ax, ay, b) : 1);
         G[i * NB + b] = g;
         if (b === 1) m = g * g;
       }
@@ -1327,6 +1339,7 @@ const Core = (() => {
     const { D } = sol,
       pw = o.pat,
       caps = capsules(o.rig),
+      fade = fading(sol, o.rig),
       ax = Math.cos(o.az),
       ay = Math.sin(o.az),
       out = [];
@@ -1337,8 +1350,9 @@ const Core = (() => {
         l = [D[q + 6], D[q + 7], 0],
         fx = D[q + 9],
         fy = D[q + 10],
-        lo = D[q + 2] * sendGain(pw, l, ax, ay, 1),
-        hi = D[q + 4] * sendGain(pw, l, ax, ay, 3);
+        w = fade(p.t),
+        lo = w * D[q + 2] * sendGain(pw, l, ax, ay, 1),
+        hi = w * D[q + 4] * sendGain(pw, l, ax, ay, 3);
       out.push({
         key: p.key,
         i: p.i,
@@ -1353,6 +1367,8 @@ const Core = (() => {
     const { D, n } = sol,
       pw = o.pat,
       caps = capsules(o.rig),
+      fade = fading(sol, o.rig),
+      raw = new Float32Array(3000), // decay time is the room's own, whatever the tail is set to
       both = (x, y) => (o.rig.ears ? 1 : Math.hypot(hear(caps[0], x, y, 1), hear(caps[1], x, y, 1)) * Math.SQRT1_2),
       ax = Math.cos(o.az),
       ay = Math.sin(o.az),
@@ -1360,16 +1376,20 @@ const Core = (() => {
       M = 3000,
       lo = new Float32Array(M),
       hi = new Float32Array(M);
-    let tot = 0;
+    let tot = 0,
+      rawTot = 0;
     for (let i = 0; i < n; i++) {
       const p = i * 12,
         k = (D[p] / BIN) | 0;
       if (k >= M) continue;
       const l = [D[p + 6], D[p + 7], 0],
-        mg = both(D[p + 9], D[p + 10]),
+        w = fade(D[p]),
+        mg = w * both(D[p + 9], D[p + 10]),
         a = D[p + 2] * sendGain(pw, l, ax, ay, 1) * mg,
         h = D[p + 4] * sendGain(pw, l, ax, ay, 3) * mg;
       lo[k] += a * a;
+      raw[k] += (a * a) / (w * w);
+      rawTot += (a * a) / (w * w);
       hi[k] += h * h;
       tot += a * a;
     }
@@ -1378,8 +1398,8 @@ const Core = (() => {
       t25 = 0,
       t35 = 0;
     for (let k = M - 1; k >= 0; k--) {
-      acc += lo[k];
-      const db = 10 * Math.log10(acc / tot + 1e-30);
+      acc += raw[k];
+      const db = 10 * Math.log10(acc / rawTot + 1e-30);
       if (db < -35) t35 = k;
       if (db < -25) t25 = k;
       if (db < -5) t5 = k;
@@ -1387,7 +1407,7 @@ const Core = (() => {
     const strong = [];
     for (const p of sol.list.slice(0, 400)) {
       const q = p.i * 12,
-        g = D[q + 2] * sendGain(pw, [D[q + 6], D[q + 7], 0], ax, ay, 1) * both(D[q + 9], D[q + 10]);
+        g = fade(p.t) * D[q + 2] * sendGain(pw, [D[q + 6], D[q + 7], 0], ax, ay, 1) * both(D[q + 9], D[q + 10]);
       strong.push({ t: p.t, g });
     }
     strong.sort((a, b) => b.g - a.g);

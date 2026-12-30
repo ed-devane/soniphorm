@@ -69,6 +69,7 @@ const PRE = {
     n: 'Tunnel to dome',
     eg: true,
     f: () => ({
+      tail: 0, // the late echoes are the point here
       parts: [
         mk('tunnel', { l: 40, w: 6, h: 5, x: -20, mat: 'stone', rough: 0.45, open: { near: true } }),
         mk('corridor', { l: 14, w: 2.4, h: 2.6, x: -3, y: 9, rot: 90 }),
@@ -117,6 +118,7 @@ const PRE = {
     n: 'Wedge',
     eg: true,
     f: () => ({
+      tail: 0, // the late echoes are the point here
       parts: [mk('wedge', { l: 26, w: 18, w2: 1.2, h: 6 })],
       src: [-9, 0],
       lis: [6, 0],
@@ -132,6 +134,7 @@ const PRE = {
     n: 'Two walls',
     eg: true,
     f: () => ({
+      tail: 0, // the late echoes are the point here
       parts: [mk('wall', { l: 26, h: 12, y: 17 }), mk('wall', { l: 26, h: 12, y: -17 })],
       src: [0, 0],
       lis: [3, 0],

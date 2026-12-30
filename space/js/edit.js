@@ -177,6 +177,7 @@ $('c0').addEventListener('pointermove', (e) => {
     return redraw();
   } else if (drag.k === 'maim') {
     const b = floor(...micAt(cam()), Z);
+    app.scene.auto = false;
     app.scene.maz = norm((Math.atan2(f[1] - b[1], f[0] - b[0]) - (app.scene.carry ? here().a : 0)) / RAD);
     syncMic();
   } else if (drag.k === 'route') {
