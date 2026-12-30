@@ -429,35 +429,37 @@ function draw() {
     nr = 36,
     hx = Math.cos(H.a),
     hy = Math.sin(H.a);
-  for (let i = 0; i < nr; i++) {
-    const an = H.a + ((i + 0.5) * 2 * Math.PI) / nr,
-      power = K.sendGain(pt, [Math.cos(an), Math.sin(an), 0], hx, hy, 2),
+  // rays go out level, and at two steeper angles so the picture shows the ceiling at work too
+  const rays = [];
+  for (let i = 0; i < nr; i++) rays.push([((i + 0.5) * 2 * Math.PI) / nr, 0]);
+  for (let i = 0; i < 12; i++) rays.push([((i + 0.25) * Math.PI) / 6, 35 * RAD], [((i + 0.75) * Math.PI) / 6, 65 * RAD]);
+  for (const [turn, up] of rays) {
+    const an = H.a + turn,
       R = [new Path2D(), new Path2D(), new Path2D()];
-    let x = o[0],
-      y = o[1],
-      dx = Math.cos(an),
-      dy = Math.sin(an),
-      a = proj(c, x, y, Z);
+    let p = [o[0], o[1], Z],
+      d = [Math.cos(an) * Math.cos(up), Math.sin(an) * Math.cos(up), Math.sin(up)],
+      a = proj(c, ...p);
+    const power = K.sendGain(pt, d, hx, hy, 2);
     for (let b = 0; b < 4; b++) {
-      const h = K.hit(geo, x, y, Z, dx, dy, 0),
-        t = h ? Math.min(h.t, 60) : 25,
-        q = proj(c, x + dx * t, y + dy * t, Z),
+      const h = K.hit(geo, ...p, ...d, 0);
+      if (!h && up) break; // open sky: nothing comes back
+      const t = h ? h.t : 25,
+        q = p.map((v, i) => v + d[i] * t),
+        s = proj(c, ...q),
         pth = R[b === 0 ? 0 : b < 2 ? 1 : 2];
       pth.moveTo(...a);
-      pth.lineTo(...q);
-      if (!h || Math.abs(h.nz) > 0.7) break;
-      const m = Math.hypot(h.nx, h.ny) || 1,
-        nx = h.nx / m,
-        ny = h.ny / m,
-        k = 2 * (dx * nx + dy * ny);
-      x += dx * t + nx * 1e-4;
-      y += dy * t + ny * 1e-4;
-      dx -= k * nx;
-      dy -= k * ny;
-      a = q;
+      pth.lineTo(...s);
+      if (!h || (!up && Math.abs(h.nz) > 0.7)) break;
+      // level rays stay level, so they still read as a floor plan
+      const n = up ? [h.nx, h.ny, h.nz] : [h.nx, h.ny, 0],
+        m = Math.hypot(...n) || 1,
+        k = (2 * (d[0] * n[0] + d[1] * n[1] + d[2] * n[2])) / (m * m);
+      d = d.map((v, i) => v - k * n[i]);
+      p = q.map((v, i) => v + (n[i] / m) * 1e-4);
+      a = s;
     }
     [0.9, 0.5, 0.26].forEach((v, k) => {
-      g.globalAlpha = v * Math.max(0.12, power);
+      g.globalAlpha = v * Math.max(0.12, power) * (up ? 0.7 : 1);
       st(g, R[k], '#d97706', 0.8 + power * 0.7);
     });
   }
