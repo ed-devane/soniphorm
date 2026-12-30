@@ -1,6 +1,6 @@
 // The wireframe: turns the scene into lines, hides or blurs what is behind, draws markers and handles.
 import { app } from './app.js';
-import { $, K, RAD, Z, clamp, snap } from './spaces.js';
+import { BIG, $, K, RAD, Z, clamp, snap } from './spaces.js';
 import { norm, pat, rig, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
@@ -341,15 +341,15 @@ function pull(d, x, y) {
     return p[key];
   };
   let v;
-  if (d.h.k === 'far' || d.h.k === 'near') v = grow('l', 1, 80);
+  if (d.h.k === 'far' || d.h.k === 'near') v = grow('l', 1, BIG.l);
   else if (d.h.k === 'left' || d.h.k === 'right') {
-    if (p.type === 'wedge') v = p.w = clamp(snap(o.w + 2 * t), 0.8, 50);
+    if (p.type === 'wedge') v = p.w = clamp(snap(o.w + 2 * t), 0.8, BIG.w);
     else v = grow('w', 0.8, 50);
   } else if (d.h.k === 'dia') {
-    v = p.l = clamp(snap(o.l + 2 * t), 1, 80);
+    v = p.l = clamp(snap(o.l + 2 * t), 1, BIG.l);
     p.w = p.l;
   } else if (d.h.k === 'cap') v = p.cap = clamp(snap(o.cap + t), 0.25, 12);
-  else v = p.h = clamp(snap(o.h + t), 1.6, 40);
+  else v = p.h = clamp(snap(o.h + t), 1.6, BIG.h);
   p.r = Math.min(p.r, p.l / 2, p.w / 2);
   return m1(v);
 }

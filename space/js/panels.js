@@ -1,6 +1,6 @@
 // The parts list and the settings panel.
 import { app } from './app.js';
-import { $, K, RAD, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
+import { $, BIG, K, RAD, clamp, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
 import { norm, fresh, pat, save, mark, part } from './state.js';
 import { V, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
@@ -153,14 +153,14 @@ function panel() {
   const p = app.mode === 'walk' ? partAt() : part();
   let h = '';
   if (app.mode === 'walk')
-    h += `<div class="now"><div id="nw" style="font-weight:600;font-size:14px"></div><div class="two"><div><b id="n1"></b><small>nearest wall</small></div><div><b id="n2"></b><small>farthest wall</small></div></div></div><section><h2>Route</h2>${slider('speed', 'Walking speed', 0.5, 5, 0.1, app.scene.speed, mps)}<p class="hint">Each dot on the route is one second.</p><div class="row"><button id="addp" aria-pressed="${app.adding}">Tap to add points</button><button id="rem" ${app.scene.route.length < 3 ? 'disabled' : ''}>Remove last</button></div><p class="hint">The route stays inside the walls by itself. Drag the line to add a bend, drag a point to move it, and double-tap a point to remove it.</p></section>`;
+    h += `<div class="now"><div id="nw" style="font-weight:600;font-size:14px"></div><div class="two"><div><b id="n1"></b><small>nearest wall</small></div><div><b id="n2"></b><small>farthest wall</small></div></div></div><section><h2>Route</h2>${slider('speed', 'Walking speed', 0.5, 10, 0.1, app.scene.speed, mps)}<p class="hint">Each dot on the route is one second.</p><div class="row"><button id="addp" aria-pressed="${app.adding}">Tap to add points</button><button id="rem" ${app.scene.route.length < 3 ? 'disabled' : ''}>Remove last</button><button id="ends">Walk end to end</button></div><p class="hint">The route stays inside the walls by itself. Drag the line to add a bend, drag a point to move it, and double-tap a point to remove it.</p></section>`;
   if (app.mode === 'build' && p) {
     h += `<section><div class="kv" style="align-items:center"><h2>${NAMES[p.type]}</h2><span class="row"><button id="dup">Copy</button><button id="del">Delete</button></span></div>`;
     const rd = p.type === 'round' || p.type === 'dome';
-    h += slider('l', rd ? 'Diameter' : 'Length', 1, 80, 0.5, p.l, m1);
-    if (!rd && p.type !== 'wall') h += slider('w', p.type === 'wedge' ? 'Wide end' : 'Width', 0.8, 50, 0.1, p.w, m1);
+    h += slider('l', rd ? 'Diameter' : 'Length', 1, BIG.l, 0.5, p.l, m1);
+    if (!rd && p.type !== 'wall') h += slider('w', p.type === 'wedge' ? 'Wide end' : 'Width', 0.8, BIG.w, 0.1, p.w, m1);
     if (p.type === 'wedge') h += slider('w2', 'Narrow end', 0, 20, 0.1, p.w2, m1);
-    h += slider('h', 'Height', 1.6, 40, 0.1, p.h, m1);
+    h += slider('h', 'Height', 1.6, BIG.h, 0.1, p.h, m1);
     if (p.type === 'round') h += slider('cap', 'Domed ceiling', 0, 12, 0.1, p.cap, m1);
     if (p.type === 'room' || p.type === 'corridor')
       h += slider('r', 'Round edges', 0, +(Math.min(p.l, p.w) / 2).toFixed(1), 0.1, p.r, m1);
@@ -308,6 +308,26 @@ function panel() {
     levels();
     save();
   });
+  if ($('ends'))
+    $('ends').onclick = () => {
+      // from one end to the other of the part the walk is in, as far to the side as the source already is
+      const s = app.scene,
+        q = partAt() || s.parts[0];
+      if (!q) return;
+      const c = Math.cos(q.rot * RAD),
+        n = Math.sin(q.rot * RAD),
+        lim = Math.max(0, Math.min(q.w, q.type === 'wedge' ? q.w2 : q.w) / 2 - 0.4),
+        y = q.type === 'wall' ? -4 : clamp(-(s.src[0] - q.x) * n + (s.src[1] - q.y) * c, -lim, lim),
+        e = Math.max(0.5, q.l / 2 - 1),
+        at = (x) => [q.x + x * c - y * n, q.y + x * n + y * c];
+      mark();
+      s.route = [at(-e), at(e)];
+      s.src = [...s.route[0]];
+      app.distance = 0;
+      panel();
+      changed();
+      redraw();
+    };
   bind('speed', mps, (v) => {
     mark('speed');
     app.scene.speed = v;

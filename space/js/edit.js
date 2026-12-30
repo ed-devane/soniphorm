@@ -125,7 +125,7 @@ $('c0').addEventListener('pointermove', (e) => {
     const [a, b] = [...ptr.values()],
       m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
       p = floor(...drag.m, 0);
-    V.s = clamp((drag.s * Math.hypot(a[0] - b[0], a[1] - b[1])) / drag.d, 2, 150);
+    V.s = clamp((drag.s * Math.hypot(a[0] - b[0], a[1] - b[1])) / drag.d, 0.8, 150);
     const q = floor(...m, 0);
     V.tx += p[0] - q[0];
     V.ty += p[1] - q[1];
@@ -249,7 +249,7 @@ $('c0').addEventListener(
     e.preventDefault();
     const [x, y] = xy(e),
       a = floor(x, y, 0);
-    V.s = clamp(V.s * Math.exp(-e.deltaY * 0.0012), 2, 150);
+    V.s = clamp(V.s * Math.exp(-e.deltaY * 0.0012), 0.8, 150);
     const b = floor(x, y, 0);
     V.tx += a[0] - b[0];
     V.ty += a[1] - b[1];

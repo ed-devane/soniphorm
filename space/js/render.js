@@ -44,7 +44,7 @@ const cards = () => {
       .join('');
 };
 function pace() {
-  $('rPace').innerHTML = slider('pace', 'Walking speed', 0.5, 5, 0.1, rSpeed, mps);
+  $('rPace').innerHTML = slider('pace', 'Walking speed', 0.5, 10, 0.1, rSpeed, mps);
   bind('pace', mps, (v) => {
     rSpeed = app.preview.speed = v;
     redraw();
@@ -165,7 +165,7 @@ async function distant(s, x, sr, move, T) {
   f.frequency.setValueAtTime(farTone(s, d0), 0);
   g.gain.setValueAtTime(farGain(s, d0), 0);
   if (move === 'walk') {
-    const n = Math.min(400, Math.ceil(T * 2));
+    const n = Math.min(3000, Math.ceil(T * 4));
     for (let i = 1; i <= n; i++) {
       const d = pathTo(s, pt((T * i) / n, way), geo),
         t = (T * i) / n / s.speed;

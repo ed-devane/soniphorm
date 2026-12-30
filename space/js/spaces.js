@@ -25,6 +25,7 @@ const BASE = {
   wedge: { l: 16, w: 12, w2: 1.5, h: 5 },
   wall: { l: 12, w: 0.1, h: 8 },
 };
+const BIG = { l: 200, w: 100, h: 60 }; // the largest a part can be, in metres
 app.uid = 1;
 const mk = (type, o = {}) => ({
   id: app.uid++,
@@ -152,14 +153,15 @@ const PRE = {
     n: 'No echoes',
     eg: true, // for judging distance and direction on their own
     f: () => ({
-      parts: [mk('tunnel', { l: 40, w: 6, h: 5, mat: 'dead', rough: 0.01 })],
-      src: [-18, 1],
+      parts: [mk('tunnel', { l: 200, w: 6, h: 5, mat: 'dead', rough: 0.01 })],
+      src: [-99, 1],
       lis: [0, -0.5],
+      speed: 5,
       carry: false,
       rot: 0,
       route: [
-        [-18, 1],
-        [18, 1],
+        [-99, 1],
+        [99, 1],
       ],
     }),
   },
@@ -204,4 +206,4 @@ const PAT = {
   padded: 'conic-gradient(from 135deg at 50% 50%,#111 90deg,transparent 0) 0 0/10px 12px',
   dead: 'linear-gradient(#111,#111)',
 };
-export { $, K, RAD, Z, clamp, snap, NAMES, mk, inside, PRE, card, PAT };
+export { $, BIG, K, RAD, Z, clamp, snap, NAMES, mk, inside, PRE, card, PAT };
