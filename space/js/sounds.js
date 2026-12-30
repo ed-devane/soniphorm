@@ -2,7 +2,7 @@
 
 function synthSound(kind, sr) {
   // built-in test sounds
-  const len = ({ clap: 3, pluck: 8, beat: 4, drone: 8, silence: 10 }[kind] * sr) | 0,
+  const len = ({ clap: 1.6, clap1: 3, pluck: 8, beat: 4, drone: 8, silence: 10 }[kind] * sr) | 0,
     x = new Float32Array(len);
   let s = 7;
   const R = () => {
@@ -10,14 +10,17 @@ function synthSound(kind, sr) {
     return s / 1073741823.5 - 1;
   };
   if (kind === 'silence') return x;
-  if (kind === 'clap') {
+  if (kind === 'clap' || kind === 'clap1') {
     let lp = 0;
-    for (let i = 0; i < sr * 0.09; i++) {
-      const t = i / sr,
-        e = Math.exp(-t * 90) + (t > 0.011 ? Math.exp(-(t - 0.011) * 70) : 0);
-      lp += (R() - lp) * 0.55;
-      x[i + 200] = lp * e * 0.8;
-    }
+    // steady clapping, two and a half a second, or one clap with time to hear the space die away
+    const n = kind === 'clap' ? 4 : 1;
+    for (let k = 0; k < n; k++)
+      for (let i = 0; i < sr * 0.09; i++) {
+        const t = i / sr,
+          e = Math.exp(-t * 90) + (t > 0.011 ? Math.exp(-(t - 0.011) * 70) : 0);
+        lp += (R() - lp) * 0.55;
+        x[((k * 0.4 * sr) | 0) + i + 200] = lp * e * 0.8;
+      }
   } else if (kind === 'pluck') {
     [
       [0, 110],
