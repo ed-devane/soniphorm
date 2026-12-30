@@ -4,6 +4,7 @@ import { $, K, RAD, Z, clamp, snap } from './spaces.js';
 import { norm, pat, mpat, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
+import { walkPath } from './path.js';
 import { along, pt as routeAt, rlen } from './route.js';
 
 const V = { yaw: -62, pitch: 46, s: 12, tx: 0, ty: 0, W: 800, H: 500 };
@@ -465,15 +466,15 @@ function draw() {
   st(g, P[0][1], '#4f46e5', 2.4);
   if (app.mode === 'walk' || (app.preview && app.previewWalk)) {
     const p = new Path2D();
-    shown().route.forEach((q, i) => {
+    walkPath(shown()).forEach((q, i) => {
       const s = proj(c, q[0], q[1], Z);
       i ? p.lineTo(...s) : p.moveTo(...s);
     });
     g.globalAlpha = 0.45;
-    st(g, p, '#4f46e5', 1);
+    st(g, p, '#4f46e5', 2);
     g.globalAlpha = 1;
     // one dot for every second of walking, with the time written where there is room
-    const R = shown().route,
+    const R = walkPath(shown()),
       v1 = shown().speed,
       secs = rlen(R) / v1,
       every = [1, 2, 5, 10, 20, 30, 60, 120].find((n) => n * v1 * V.s > 60) || 300;

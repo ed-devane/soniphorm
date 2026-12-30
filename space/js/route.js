@@ -2,8 +2,9 @@
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, NAMES } from './spaces.js';
 import { geo } from './view.js';
+import { walkPath } from './path.js';
 
-const rlen = (R = app.scene.route) => R.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]) : 0), 0);
+const rlen = (R = walkPath(app.scene)) => R.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]) : 0), 0);
 function pt(d, R) {
   for (let i = 1; i < R.length; i++) {
     const l = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]);
@@ -16,14 +17,15 @@ function pt(d, R) {
   return R[0];
 }
 function along(d, s = app.scene) {
-  const T = rlen(s.route),
-    a = pt(Math.max(0, d - 0.8), s.route),
-    b = pt(Math.min(T, d + 0.8), s.route),
+  const R = walkPath(s),
+    T = rlen(R),
+    a = pt(Math.max(0, d - 0.8), R),
+    b = pt(Math.min(T, d + 0.8), R),
     h = Math.atan2(b[1] - a[1], b[0] - a[0]);
-  return { p: pt(d, s.route), h, a: h + s.face * RAD };
+  return { p: pt(d, R), h, a: h + s.face * RAD };
 }
 const partAt = () => {
-  const p = pt(app.distance, app.scene.route),
+  const p = pt(app.distance, walkPath(app.scene)),
     i = K.inside(geo, p[0], p[1], Z);
   return i < 0 ? null : app.scene.parts[i];
 };
@@ -37,7 +39,7 @@ const around = (p) => {
 };
 let nowId = -2;
 function nowBox() {
-  const p = pt(app.distance, app.scene.route),
+  const p = pt(app.distance, walkPath(app.scene)),
     q = partAt(),
     r = around(p),
     ms = (x) => Math.round(((2 * x) / 343) * 1000) + ' ms';
@@ -52,10 +54,11 @@ function nowBox() {
 }
 let profile = [];
 function makeProfile() {
-  const T = rlen();
+  const R = walkPath(app.scene),
+    T = rlen(R);
   profile = [];
   for (let i = 0; i <= 150; i++) {
-    const r = around(pt((T * i) / 150, app.scene.route));
+    const r = around(pt((T * i) / 150, R));
     profile.push(r.length ? r.reduce((a, b) => a + Math.min(b, 40), 0) / 40 : 0);
   }
 }

@@ -4,6 +4,7 @@ import { $, K, RAD, Z, clamp, snap } from './spaces.js';
 import { startAtSource, norm, pat, mpat, hist, mark, part } from './state.js';
 import { V, geo, cam, proj, floor, rebuild, redraw, here, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, panel, syncRot, syncMic } from './panels.js';
+import { walk, keepInside } from './path.js';
 import { changed, aim, levels } from './audio.js';
 
 const ptr = new Map();
@@ -40,6 +41,26 @@ function pick(x, y) {
   });
   return id;
 }
+// which stretch of the route is under the pointer? -1 when none
+function onRoute(c, x, y, r) {
+  const { pts, legs } = walk(app.scene);
+  let best = r,
+    leg = -1;
+  for (let i = 1; i < pts.length; i++) {
+    const a = proj(c, pts[i - 1][0], pts[i - 1][1], Z),
+      b = proj(c, pts[i][0], pts[i][1], Z),
+      ux = b[0] - a[0],
+      uy = b[1] - a[1],
+      t = clamp(((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1), 0, 1),
+      d = Math.hypot(a[0] + t * ux - x, a[1] + t * uy - y);
+    if (d < best) {
+      best = d;
+      leg = legs[i - 1];
+    }
+  }
+  return leg;
+}
+let tapped = { i: -1, t: 0 };
 $('c0').addEventListener('pointerdown', (e) => {
   const [x, y] = xy(e);
   ptr.set(e.pointerId, [x, y]);
@@ -71,6 +92,7 @@ $('c0').addEventListener('pointerdown', (e) => {
   else if (mpat(app.scene) && md < 14 && md < Math.hypot(ms[0] - x, ms[1] - y) && md < Math.hypot(mp[0] - x, mp[1] - y)) k = 'maim';
   else if (Math.hypot(mp[0] - x, mp[1] - y) < 24) k = 'lis';
   else if (app.mode === 'walk' && (i = app.scene.route.findIndex((p) => near(p))) >= 0) k = 'route';
+  else if (app.mode === 'walk' && (i = onRoute(c, x, y, e.pointerType === 'touch' ? 18 : 10)) >= 0) k = 'bend';
   else if (app.mode === 'build' && pat(app.scene) && near(tip, 16)) k = 'aim';
   else if (app.mode === 'build' && near(app.scene.src)) k = 'src';
   const hd = k === 'orbit' && handleAt(c, x, y, e.pointerType === 'touch' ? 22 : 13);
@@ -114,6 +136,12 @@ $('c0').addEventListener('pointermove', (e) => {
   if (!drag.moved) {
     drag.moved = true;
     if (drag.k !== 'orbit') mark();
+    if (drag.k === 'bend') {
+      // pulling the line puts a new point there
+      app.scene.route.splice(drag.i + 1, 0, [0, 0]);
+      drag.k = 'route';
+      drag.i++;
+    }
   }
   if (drag.k === 'orbit') {
     if (drag.pan) {
@@ -152,7 +180,7 @@ $('c0').addEventListener('pointermove', (e) => {
     app.scene.maz = norm((Math.atan2(f[1] - b[1], f[0] - b[0]) - (app.scene.carry ? here().a : 0)) / RAD);
     syncMic();
   } else if (drag.k === 'route') {
-    app.scene.route[drag.i] = g;
+    app.scene.route[drag.i] = keepInside(app.scene, drag.i, g);
     if (!drag.i) app.scene.src = [...g];
   }
   else {
@@ -168,6 +196,7 @@ $('c0').addEventListener('pointermove', (e) => {
 });
 const up = (e) => {
   ptr.delete(e.pointerId);
+  if (drag && drag.k === 'route' && drag.moved) panel();
   if (drag && drag.k === 'pull') {
     drag.h = null;
     panel();
@@ -187,8 +216,20 @@ const up = (e) => {
     if (app.mode === 'walk' && app.adding) {
       mark();
       const f = floor(x, y, Z);
-      app.scene.route.push([snap(f[0]), snap(f[1])]);
+      app.scene.route.push(keepInside(app.scene, 1, [snap(f[0]), snap(f[1])]));
+      panel();
       changed();
+    } else if (drag.k === 'route') {
+      // two quick taps on a point take it away; the start belongs to the source
+      const twice = tapped.i === drag.i && e.timeStamp - tapped.t < 450;
+      tapped = { i: drag.i, t: e.timeStamp };
+      if (twice && drag.i > 0 && app.scene.route.length > 2) {
+        mark();
+        app.scene.route.splice(drag.i, 1);
+        tapped.i = -1;
+        panel();
+        changed();
+      }
     } else if (drag.k === 'orbit' || drag.k === 'part') {
       app.selected = pick(x, y);
       panel();

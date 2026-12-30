@@ -6,6 +6,7 @@ import { geo, here } from './view.js';
 import { rlen, along, nowBox, makeProfile, drawProfile } from './route.js';
 import { synthSound } from './sounds.js';
 import { drawResp } from './graph.js';
+import { walkPath } from './path.js';
 import { pathTo, farGain, farTone, active } from './distance.js';
 import { rReady } from './render.js';
 
@@ -145,7 +146,7 @@ function startBuild(v) {
   pump();
 }
 const stops = (s, max) => {
-  const T = rlen(s.route),
+  const T = rlen(walkPath(s)),
     n = clamp(Math.ceil(T), 1, max);
   return { T, n, at: (i) => along((T * i) / n, s) };
 };

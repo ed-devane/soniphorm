@@ -4,6 +4,7 @@ import { $, K, RAD, Z, clamp, PRE, card } from './spaces.js';
 import { fresh, pat, mpat, micAz } from './state.js';
 import { slider, bind, mps } from './controls.js';
 import { rlen, along, pt } from './route.js';
+import { walkPath } from './path.js';
 import { pathTo, farGain, farTone, active } from './distance.js';
 import { rebuild, redraw, fit } from './view.js';
 import {
@@ -152,7 +153,8 @@ async function distant(s, x, sr, move, T) {
     q = oc.createBufferSource(),
     f = oc.createBiquadFilter(),
     g = oc.createGain(),
-    geo = K.compile(s.parts);
+    geo = K.compile(s.parts),
+    way = walkPath(s);
   b.copyToChannel(x, 0);
   q.buffer = b;
   f.type = 'lowpass';
@@ -165,7 +167,7 @@ async function distant(s, x, sr, move, T) {
   if (move === 'walk') {
     const n = Math.min(400, Math.ceil(T * 2));
     for (let i = 1; i <= n; i++) {
-      const d = pathTo(s, pt((T * i) / n, s.route), geo),
+      const d = pathTo(s, pt((T * i) / n, way), geo),
         t = (T * i) / n / s.speed;
       f.frequency.linearRampToValueAtTime(farTone(s, d), t);
       g.gain.linearRampToValueAtTime(farGain(s, d), t);
@@ -177,7 +179,7 @@ async function distant(s, x, sr, move, T) {
 // pre: responses already worked out by Walk, one for each place. With them only the walk itself is mixed, not the rest of a longer sound
 async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
   const sr = 48000,
-    T = rlen(s.route),
+    T = rlen(walkPath(s)),
     arrive = T / s.speed; // seconds to walk the route
   let dur = snd.duration,
     loops = 1;

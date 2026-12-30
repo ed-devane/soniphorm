@@ -125,7 +125,7 @@ function panel() {
   const p = app.mode === 'walk' ? partAt() : part();
   let h = '';
   if (app.mode === 'walk')
-    h += `<div class="now"><div id="nw" style="font-weight:600;font-size:14px"></div><div class="two"><div><b id="n1"></b><small>nearest wall</small></div><div><b id="n2"></b><small>farthest wall</small></div></div></div><section><h2>Route</h2>${slider('speed', 'Walking speed', 0.5, 5, 0.1, app.scene.speed, mps)}<p class="hint">Each dot on the route is one second.</p><div class="row"><button id="addp" aria-pressed="${app.adding}">Tap to add points</button><button id="rem" ${app.scene.route.length < 3 ? 'disabled' : ''}>Remove last</button></div><p class="hint">Drag the blue points to move them.</p></section>`;
+    h += `<div class="now"><div id="nw" style="font-weight:600;font-size:14px"></div><div class="two"><div><b id="n1"></b><small>nearest wall</small></div><div><b id="n2"></b><small>farthest wall</small></div></div></div><section><h2>Route</h2>${slider('speed', 'Walking speed', 0.5, 5, 0.1, app.scene.speed, mps)}<p class="hint">Each dot on the route is one second.</p><div class="row"><button id="addp" aria-pressed="${app.adding}">Tap to add points</button><button id="rem" ${app.scene.route.length < 3 ? 'disabled' : ''}>Remove last</button></div><p class="hint">The route stays inside the walls by itself. Drag the line to add a bend, drag a point to move it, and double-tap a point to remove it.</p></section>`;
   if (app.mode === 'build' && p) {
     h += `<section><div class="kv" style="align-items:center"><h2>${NAMES[p.type]}</h2><span class="row"><button id="dup">Copy</button><button id="del">Delete</button></span></div>`;
     const rd = p.type === 'round' || p.type === 'dome';
@@ -151,8 +151,8 @@ function panel() {
   $('tip').textContent =
     app.mode === 'walk'
       ? app.adding
-        ? 'Tap the floor to add a point to the route'
-        : 'Drag to orbit. Drag a blue point to change the route'
+        ? 'Tap the floor to carry the route on to there'
+        : 'Drag to orbit. Drag the blue line or its points to change the route'
       : p
         ? 'Pull a square to stretch, the circle to turn. Drag the part itself to move it'
         : 'Drag the source and the mic to place them. Drag elsewhere to orbit';

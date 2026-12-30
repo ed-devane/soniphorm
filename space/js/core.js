@@ -459,15 +459,14 @@ const Core = (() => {
     });
     return o;
   }
-  function edges(S, z) {
+  function edges(S, z, gap = 0.03) {
     const E = [],
       W = (P, q) => [P.x + q[0] * P.c - q[1] * P.s, P.y + q[0] * P.s + q[1] * P.c],
       O = S.P.map((P) => {
         if (P.wall) return null;
         const o = plan(P.p, z);
         return o && o.map((q) => W(P, q));
-      }),
-      gap = 0.03;
+      });
     S.P.forEach((P, i) => {
       if (P.wall) {
         if (z < P.h) [-1, 1].forEach((e) => E.push([...W(P, [e * (P.l + gap), 0]), z]));
