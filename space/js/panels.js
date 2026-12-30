@@ -1,7 +1,7 @@
 // The parts list and the settings panel.
 import { app } from './app.js';
-import { $, K, RAD, snap, NAMES, mk, PRE, card, PAT } from './spaces.js';
-import { norm, fresh, pat, save, mark, part } from './state.js';
+import { $, K, RAD, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
+import { atSource, norm, fresh, pat, save, mark, part } from './state.js';
 import { V, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
@@ -9,22 +9,25 @@ import { changed, levels, aim } from './audio.js';
 import { setMode } from './modes.js';
 import { dial, dialText, dialAz } from './dial.js';
 
-$('pal').innerHTML = `<h2>START FROM</h2><div class="cards" style="padding:6px">${Object.keys(PRE)
-  .map((k) => card(k, PRE[k].n))
-  .join('')}</div><h2>ADD A PART</h2><div class="parts">${Object.keys(NAMES)
+const starts = (eg) =>
+  `<div class="cards" style="padding:6px">${Object.keys(PRE)
+    .filter((k) => !!PRE[k].eg === eg)
+    .map((k) => card(k, PRE[k].n))
+    .join('')}</div>`;
+$('pal').innerHTML = `<h2>START FROM</h2>${starts(false)}<h2>ADD A PART</h2><div class="parts">${Object.keys(NAMES)
   .map((t) => `<button class="p" data-add="${t}">${NAMES[t]}</button>`)
   .join(
     '',
-  )}</div><p class="hint" style="padding:12px 6px">New parts join the far end of the one you have selected. Parts that overlap open into each other.</p>`;
+  )}</div><p class="hint" style="padding:12px 6px">New parts join the far end of the one you have selected. Parts that overlap open into each other.</p><h2>EXAMPLES</h2>${starts(true)}`;
 $('pal').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   mark();
   if (b.dataset.pre) {
     app.scene = { ...fresh(b.dataset.pre) };
-    app.selected = null;
     app.distance = 0;
     setMode('build');
+    app.selected = PRE[b.dataset.pre].eg ? null : app.scene.parts[0].id; // a simple shape is ready to be reshaped
     rebuild();
     fit();
   } else {
@@ -43,9 +46,13 @@ $('pal').onclick = (e) => {
       n.rot = p.rot;
       n.mat = p.mat;
       n.rough = p.rough;
-    } else {
+    } else if (app.scene.parts.length) {
       n.x = snap(V.tx);
       n.y = snap(V.ty);
+    } else {
+      // the first part of an empty design: put the source, the mic and the route in it
+      Object.assign(app.scene, inside(n));
+      app.scene.maz = atSource(app.scene);
     }
     if (t === 'wall') {
       n.rot = 0;
@@ -56,6 +63,20 @@ $('pal').onclick = (e) => {
     fit();
   }
   panel();
+  changed();
+  redraw();
+};
+$('clear').onclick = () => {
+  if (!app.scene.parts.length) return;
+  mark();
+  app.scene = { ...fresh('box'), parts: [] };
+  app.selected = null;
+  app.distance = 0;
+  setMode('build');
+  rebuild();
+  fit();
+  panel();
+  levels();
   changed();
   redraw();
 };
@@ -107,7 +128,7 @@ function micBox() {
     d = Math.hypot(app.scene.lis[0] - p[0], app.scene.lis[1] - p[1]);
   return `<section><h2>Mic</h2><div class="two"><button id="still" aria-pressed="${!app.scene.carry}">On its own</button><button id="carry" aria-pressed="${app.scene.carry}">With the source</button></div><p class="hint">${app.scene.carry ? 'The mic moves with the source, as when you carry the amp. Drag it away to place it on its own.' : `${d.toFixed(1)} m from the source. Drag the green mic anywhere. Drop it on the source to join them.`}</p><h3>Stereo setup</h3><div class="two" role="group" aria-label="Stereo setup">${Object.keys(K.PAIRS)
     .map((k) => `<button data-pair="${k}" aria-pressed="${k === s.pair}">${K.PAIRS[k].n}</button>`)
-    .join('')}</div><p class="hint">${K.PAIRS[s.pair].eg}</p><div id="dial" class="dial" role="slider" tabindex="0" aria-label="Mic direction" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${s.maz}">${dial()}</div><p class="hint" id="dialT" style="text-align:center">${dialText()}</p><button id="dialTo">${s.carry ? 'Point the same way as the source' : 'Point at the source'}</button>${s.pair === 'xy' || s.pair === 'ab' ? slider('ang', 'Angle between them', 0, 180, 5, s.ang, deg) : ''}${s.pair === 'ab' ? slider('gap', 'Distance apart', 20, 300, 10, Math.round(s.gap * 100), gapT) : ''}${
+    .join('')}</div><p class="hint">${K.PAIRS[s.pair].eg}</p><div id="dial" class="dial" role="slider" tabindex="0" aria-label="Mic direction" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${s.maz}">${dial()}</div><p class="hint" id="dialT" style="text-align:center">${dialText()}</p><button id="dialTo">${s.carry ? 'Point the same way as the source' : 'Point at the source'}</button>${s.pair === 'xy' || s.pair === 'ab' ? slider('pang', 'Angle between them', 0, 180, 5, s.ang, deg) : ''}${s.pair === 'ab' ? slider('gap', 'Distance apart', 20, 300, 10, Math.round(s.gap * 100), gapT) : ''}${
     s.pair === 'ears'
       ? ''
       : `<h3>Pickup pattern</h3><div class="two" role="group" aria-label="Pickup pattern">${Object.keys(K.MICS)
@@ -162,7 +183,9 @@ function panel() {
         : 'Drag to orbit. Drag the blue line or its points to change the route'
       : p
         ? 'Pull a square to stretch, the circle to turn. Drag the part itself to move it'
-        : 'Drag the source and the mic to place them. Drag elsewhere to orbit';
+        : app.scene.parts.length
+          ? 'Drag the source and the mic to place them. Drag elsewhere to orbit'
+          : 'Empty. Pick a shape or add a part to begin';
   if (p) {
     const set =
       (k, f = (v) => v) =>
@@ -300,8 +323,8 @@ function panel() {
         redraw();
       }),
   );
-  bind('ang', deg, (v) => {
-    mark('ang');
+  bind('pang', deg, (v) => {
+    mark('pang');
     app.scene.ang = v;
     changed();
     redraw();

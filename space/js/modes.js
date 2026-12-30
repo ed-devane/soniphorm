@@ -22,7 +22,7 @@ function setMode(m) {
   }
   document.querySelectorAll('.tabs [data-mode]').forEach((b) => b.setAttribute('aria-selected', b.dataset.mode === m));
   $('work').dataset.mode = m;
-  ['pal', 'strip', 'set', 'undo'].forEach((i) => ($(i).hidden = m === 'render'));
+  ['pal', 'strip', 'set', 'undo', 'clear'].forEach((i) => ($(i).hidden = m === 'render'));
   $('render').hidden = m !== 'render';
   if (back || m === 'render') V.refit = true; // the drawing area changes size
   $('snd').hidden = m === 'render';

@@ -45,7 +45,7 @@ const rig = (s, az) => {
   };
 };
 const pat = (s) => K.pattern(s.source, s.amt);
-app.scene = fresh('hub');
+app.scene = fresh('box');
 app.selected = null;
 app.mode = 'build';
 let hist = [];
@@ -55,7 +55,7 @@ app.adding = false;
 try {
   const s = JSON.parse(localStorage.getItem('soniphorm-space') || 'null');
   if (s && s.parts && s.parts.every((p) => NAMES[p.type] && K.MATS[p.mat])) {
-    app.scene = { ...fresh('hub'), ...s };
+    app.scene = { ...fresh('box'), ...s };
     startAtSource(app.scene);
     if (!K.MICS[s.mic]) app.scene.mic = 'omni';
     if (!K.PAIRS[s.pair]) {

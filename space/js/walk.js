@@ -128,6 +128,12 @@ async function prepare() {
 // called all the time on the Walk page
 function check() {
   if (app.mode !== 'walk') return;
+  if (!app.scene.parts.length) {
+    wanted = false;
+    button();
+    progress(0);
+    return say('There is nothing to walk through yet. Add a shape in Build');
+  }
   if (silent()) {
     if (app.walking) hush();
     wanted = app.walking = false;

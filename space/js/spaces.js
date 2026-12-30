@@ -41,9 +41,33 @@ const mk = (type, o = {}) => ({
   ...BASE[type],
   ...o,
 });
+// source, mic and route for a space that is one single part
+const inside = (p) => {
+  const y = p.type === 'wall' ? -4 : 0; // stand in front of a wall, not in it
+  return {
+    src: [snap(-p.l / 4), y],
+    lis: [snap(p.l / 5), y + snap(p.w / 6)],
+    carry: false,
+    rot: 0,
+    route: [
+      [snap(-p.l / 4), y],
+      [snap(p.l * 0.38), y],
+    ],
+  };
+};
+const solo = (type) => () => {
+  const p = mk(type);
+  return { parts: [p], ...inside(p) };
+};
+// simple shapes to build from come first, then finished examples (eg)
 const PRE = {
+  box: { n: 'Room', f: solo('room') },
+  drum: { n: 'Round room', f: solo('round') },
+  ball: { n: 'Dome', f: solo('dome') },
+  tube: { n: 'Tunnel', f: solo('tunnel') },
   tunnel: {
     n: 'Tunnel to dome',
+    eg: true,
     f: () => ({
       parts: [
         mk('tunnel', { l: 40, w: 6, h: 5, x: -20, mat: 'stone', rough: 0.45, open: { near: true } }),
@@ -63,6 +87,7 @@ const PRE = {
   },
   hub: {
     n: 'Radial hub',
+    eg: true,
     f: () => ({
       parts: [
         mk('round', { l: 10, w: 10, h: 2.8, cap: 2.6 }),
@@ -90,6 +115,7 @@ const PRE = {
   },
   wedge: {
     n: 'Wedge',
+    eg: true,
     f: () => ({
       parts: [mk('wedge', { l: 26, w: 18, w2: 1.2, h: 6 })],
       src: [-9, 0],
@@ -104,6 +130,7 @@ const PRE = {
   },
   walls: {
     n: 'Two walls',
+    eg: true,
     f: () => ({
       parts: [mk('wall', { l: 26, h: 12, y: 17 }), mk('wall', { l: 26, h: 12, y: -17 })],
       src: [0, 0],
@@ -120,6 +147,10 @@ const PRE = {
   },
 };
 const ICON = {
+  box: '<path d="M14 32L58 18L96 30L52 46zM14 32V50L52 64V46M52 64L96 48V30"/>',
+  drum: '<ellipse cx="55" cy="26" rx="34" ry="10"/><path d="M21 26V52a34 10 0 0 0 68 0V26"/>',
+  ball: '<path d="M17 52a38 38 0 0 1 76 0"/><ellipse cx="55" cy="52" rx="38" ry="11"/><path d="M55 14V41M55 14C38 18 32 34 32 43M55 14C72 18 78 34 78 43"/>',
+  tube: '<path d="M14 62V46a12 12 0 0 1 24 0v16zM26 34L74 12M38 62L92 40V25a12 12 0 0 0 -18 -13"/>',
   tunnel:
     '<path d="M10 60V48a9 9 0 0 1 18 0v12zM19 39l38-14M28 60l30-12"/><path d="M52 48a24 24 0 0 1 48 0zM52 48a24 7 0 0 0 48 0"/>',
   hub:
@@ -152,4 +183,4 @@ const PAT = {
   curtain: 'repeating-linear-gradient(90deg,#111 0 2px,transparent 2px 5px)',
   metal: 'linear-gradient(#fff,#fff)',
 };
-export { $, K, RAD, Z, clamp, snap, NAMES, mk, PRE, card, PAT };
+export { $, K, RAD, Z, clamp, snap, NAMES, mk, inside, PRE, card, PAT };

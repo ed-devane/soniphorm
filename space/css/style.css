@@ -261,10 +261,12 @@ h1 {
   outline: 2px solid var(--sel);
 }
 #pal .cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 78px));
   gap: 8px;
 }
 #pal .card {
-  width: 78px;
+  width: 100%;
 }
 #view {
   grid-area: view;
@@ -509,6 +511,9 @@ h1 {
   }
   .tabs button {
     flex: 1;
+  }
+  #pal .cards {
+    grid-template-columns: repeat(4, minmax(0, 92px));
   }
   #pal .parts {
     display: grid;
