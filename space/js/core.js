@@ -951,7 +951,23 @@ const Core = (() => {
     hyper: { n: 'Hypercardioid', eg: 'Tighter in front than cardioid, but hears a little from behind.', a: 0.25 },
     eight: { n: 'Figure of eight', eg: 'Hears front and back, and rejects the sides.', a: 0 },
   };
-  const SH = [0.02, 0.12, 0.28, 0.4, 0.5]; // how much a head shades each band
+  // A head is a ball 17.5 cm across (Brown and Duda's model). By the angle between the sound and the ear it gives:
+  // the level in each band, up to 6 dB more on the near side and 20 dB less in the shadow, and how much later sound arrives
+  const HEAD = 0.0875,
+    EARS = 512,
+    shade = BANDS.map(() => new Float32Array(EARS + 1)),
+    lag = new Float32Array(EARS + 1);
+  for (let i = 0; i <= EARS; i++) {
+    const c = (2 * i) / EARS - 1,
+      th = Math.acos(c),
+      al = 1.05 + 0.95 * Math.cos((th * 180) / 150);
+    [125, 500, 2000, 4000, 8000].forEach((f, b) => {
+      const x = (Math.PI * f * HEAD) / C;
+      shade[b][i] = Math.sqrt((1 + (al * x) ** 2) / (1 + x * x));
+    });
+    lag[i] = (HEAD / C) * (th < Math.PI / 2 ? -c : th - Math.PI / 2); // past the side it creeps round the head
+  }
+  const BACK = [1, 1, 1, 0.75, 0.6]; // the outer ear dulls what is behind
   // how two mics are set up. ang: degrees between them, gap: metres apart
   const PAIRS = {
     ears: { n: 'Ears', eg: 'Two ears on a head. The most lifelike on headphones.', ang: 0, gap: 0.22 },
@@ -965,11 +981,18 @@ const Core = (() => {
       const a = r.az + (k * r.ang) / 2,
         rx = -k * Math.sin(r.az),
         ry = k * Math.cos(r.az);
-      return { ears: r.ears, A: r.A, ax: Math.cos(a), ay: Math.sin(a), rx, ry, ox: (rx * r.gap) / 2, oy: (ry * r.gap) / 2 };
+      return { ears: r.ears, fx: Math.cos(r.az), fy: Math.sin(r.az), A: r.A, ax: Math.cos(a), ay: Math.sin(a), rx, ry, ox: (rx * r.gap) / 2, oy: (ry * r.gap) / 2 };
     });
   }
   // how loud one mic hears a sound that comes from direction x, y. Behind a figure of eight the sign turns over, as in a real one
-  const hear = (c, x, y, b) => (c.ears ? (1 + SH[b] * (x * c.rx + y * c.ry)) * 0.94 : c.A + (1 - c.A) * (x * c.ax + y * c.ay));
+  const earAt = (c, x, y) => Math.max(0, Math.min(EARS, Math.round(((x * c.rx + y * c.ry + 1) * EARS) / 2)));
+  const hear = (c, x, y, b) => {
+    if (!c.ears) return c.A + (1 - c.A) * (x * c.ax + y * c.ay);
+    const front = x * c.fx + y * c.fy;
+    return shade[b][earAt(c, x, y)] * (front < 0 ? 1 + (1 - BACK[b]) * front : 1);
+  };
+  // how much later than the middle of the pair one mic hears it, in seconds
+  const late = (c, x, y) => (c.ears ? lag[earAt(c, x, y)] : -(c.ox * x + c.oy * y) / C);
   function pattern(kind, amount) {
     const S = SOURCES[kind] || SOURCES.sub,
       k = Math.min(1, (amount === undefined ? 100 : amount) / 100);
@@ -1251,7 +1274,7 @@ const Core = (() => {
           t = D[p];
         for (let ch = 0; ch < 2; ch++) {
           const c = caps[ch],
-            x = (t - (c.ox * fx + c.oy * fy) / C) * sr + PRE,
+            x = (t + late(c, fx, fy)) * sr + PRE,
             k = Math.floor(x);
           if (k < 0 || k >= len + PRE) continue;
           const f = x - k,
@@ -1320,7 +1343,7 @@ const Core = (() => {
         key: p.key,
         i: p.i,
         // left and right: arrival time, low and high level
-        ch: caps.map((c) => [p.t - (c.ox * fx + c.oy * fy) / C, lo * hear(c, fx, fy, 1), hi * hear(c, fx, fy, 3)]),
+        ch: caps.map((c) => [p.t + late(c, fx, fy), lo * hear(c, fx, fy, 1), hi * hear(c, fx, fy, 3)]),
       });
     }
     return out;
@@ -1403,6 +1426,7 @@ const Core = (() => {
     PAIRS,
     capsules,
     hear,
+    late,
     pattern,
     sendGain,
     fft,

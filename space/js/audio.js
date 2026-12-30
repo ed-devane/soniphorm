@@ -231,7 +231,7 @@ function directTo(s, p, az, G0) {
       return {
         g: open ? (lo * l) / Math.max(1, r) : 0,
         sh: clamp(20 * Math.log10((hi * Math.max(1e-3, Math.abs(t))) / (lo * Math.max(1e-3, Math.abs(l)))) - (K.AIR[3] - K.AIR[1]) * r, -36, 6),
-        t: r / 343,
+        t: k.ears ? Math.max(0, m / 343 + K.late(k, x / r, y / r)) : r / 343,
       };
     });
   return { g: Math.abs(ch[0].g + ch[1].g) / 2, on: open ? 1 / Math.max(1, m) : 0, m, ch };
