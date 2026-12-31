@@ -117,6 +117,35 @@ const PRE = {
       ],
     }),
   },
+  warren: {
+    n: 'Tunnel network',
+    eg: true, // two huts joined underground, on three levels
+    f: () => {
+      const dug = { w: 1.4, h: 1.8, mat: 'earth', rough: 0.4 };
+      return {
+        parts: [
+          mk('room', { l: 6, w: 5, h: 2.6, mat: 'timber' }),
+          mk('round', { l: 1.6, w: 1.6, h: 3.4, x: 2, z: -3, mat: 'earth', rough: 0.4 }),
+          mk('corridor', { ...dug, l: 12.2, x: -3.9, z: -3 }),
+          mk('round', { l: 5, w: 5, h: 2.4, x: -12, z: -3, mat: 'earth', rough: 0.4 }),
+          mk('corridor', { ...dug, l: 14, x: -12, y: -8.5, rot: 270, z: -5, rise: -4 }),
+          mk('room', { l: 6, w: 5, h: 2.4, x: -12, y: -17.5, z: -7, mat: 'earth', rough: 0.4 }),
+          mk('corridor', { ...dug, l: 30.8, x: -1, y: -4.5, rot: 54.25, z: -7 }),
+          mk('round', { l: 1.6, w: 1.6, h: 7.4, x: 8, y: 8, z: -7, mat: 'earth', rough: 0.4 }),
+          mk('room', { l: 5, w: 4, h: 2.6, x: 9, y: 9, mat: 'timber' }),
+        ],
+        src: [-1.5, 1, 0],
+        lis: [-12, 1.2, -3],
+        carry: false,
+        rot: 0,
+        speed: 2,
+        route: [
+          [-1.5, 1, 0],
+          [10, 10, 0],
+        ],
+      };
+    },
+  },
   wedge: {
     n: 'Wedge',
     eg: true,
@@ -169,6 +198,7 @@ const PRE = {
   },
 };
 const ICON = {
+  warren: '<path d="M12 22V10H34V22zM76 22V10H98V22zM22 22V36H48V44H22M28 22V36M48 30H62V44H48zM52 44L44 60M58 44L52 60M30 60H56V72H30zM56 63H90V22M56 69H96V22"/>',
   dry: '<path d="M8 50L70 22L102 34L40 62z" stroke-dasharray="4 4"/><path d="M24 56L86 28"/><circle cx="55" cy="42" r="5" fill="#111"/>',
   box: '<path d="M14 32L58 18L96 30L52 46zM14 32V50L52 64V46M52 64L96 48V30"/>',
   drum: '<ellipse cx="55" cy="26" rx="34" ry="10"/><path d="M21 26V52a34 10 0 0 0 68 0V26"/>',

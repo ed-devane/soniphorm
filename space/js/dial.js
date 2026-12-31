@@ -57,7 +57,7 @@ function dialText() {
     H = here(),
     of = (d, zero, back, tail) => (d < 3 || d > 357 ? zero : Math.abs(d - 180) < 3 ? back : `${d < 180 ? d : 360 - d}° to the ${d < 180 ? 'left' : 'right'}${tail}`);
   if (s.carry) return 'Mic points ' + of(norm(s.maz), 'the same way as the source', 'behind the source', ' of the source');
-  if (Math.hypot(H.p[0] - s.lis[0], H.p[1] - s.lis[1]) < 0.3) return 'The source is at the mic';
+  if (Math.hypot(H.p[0] - s.lis[0], H.p[1] - s.lis[1], (H.p[2] || 0) - (s.lis[2] || 0)) < 0.3) return 'The source is at the mic';
   return 'Source is ' + of(norm((toSource(s, H) - micAz(s, H.a)) / RAD), 'straight ahead', 'straight behind', '');
 }
 // a place on the disc, in the drawing's own units, as a direction for the mic

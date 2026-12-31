@@ -1,7 +1,7 @@
 // The wireframe: turns the scene into lines, hides or blurs what is behind, draws markers and handles.
 import { app } from './app.js';
 import { BIG, $, K, RAD, Z, clamp, snap } from './spaces.js';
-import { DEEP, slopes, srcAt, micAt3, levelled, tilted, endZ, setEnd, raise, angle } from './height.js';
+import { DEEP, slopes, footAt, heldAt, standers, srcAt, micAt3, levelled, tilted, endZ, setEnd, raise, angle } from './height.js';
 import { norm, pat, rig, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
@@ -51,10 +51,11 @@ const nudge = (a, b) => {
   V.tz += a[2] - b[2];
 };
 // the place on a surface that is under the pointer. fn: its height at x, y; near: the height to stay closest to
-function under(sx, sy, fn, near) {
+// strict: null unless it is really there, not only the edge of it
+function under(sx, sy, fn, near, strict) {
   const at = floor(sx, sy, near),
     off = (z) => fn(...floor(sx, sy, z)) - z;
-  if (Math.abs(off(near)) < 1e-3) return at;
+  if (Math.abs(off(near)) < 1e-3) return at; // still on the same level floor
   let lo = near - 2,
     hi = near + 2;
   shown().parts.forEach((p) => {
@@ -80,16 +81,29 @@ function under(sx, sy, fn, near) {
           fl = fm;
         }
       }
-      if (best === null || Math.abs(l - near) < Math.abs(best - near)) best = l;
+      if ((!strict || Math.abs(off(l)) < 0.05) && (best === null || Math.abs(l - near) < Math.abs(best - near))) best = l;
     }
     a = b;
     fa = fb;
   }
-  return best === null ? at : floor(sx, sy, best);
+  return best === null ? (strict ? null : at) : floor(sx, sy, best);
+}
+// where something held up metres above a floor goes when it is dragged here: [x, y, floor]. It stays on the floor it was on (foot)
+// as long as that floor is under the pointer, then takes the nearest other one. From the side the pointer's height picks the floor
+function land(sx, sy, up, z, foot) {
+  if (edgeOn()) {
+    const p = floor(sx, sy, z);
+    foot = sight(sx, sy, 0).o[2] - up;
+    return [...p, footAt(geo, [...p, K.span(geo, ...p, foot)?.[0] ?? foot])];
+  }
+  const p =
+    (tilted(shown().parts) && under(sx, sy, (X, Y) => (K.span(geo, X, Y) ? K.ear(geo, X, Y, up, foot) : NaN), z, true)) ||
+    under(sx, sy, (X, Y) => K.ear(geo, X, Y, up, foot), z);
+  return [...p, K.span(geo, ...p, foot)?.[0] ?? footAt(geo, p)];
 }
 const srcZ = (p) => srcAt(shown(), geo, p)[2],
-  micZ = (p) => K.ear(geo, p[0], p[1], shown().micUp),
-  footZ = (p) => (p[2] ? srcZ(p) - shown().up : K.ear(geo, p[0], p[1], 0.05) - 0.05);
+  micZ = (p) => heldAt(geo, p, shown().micUp)[2],
+  footZ = (p) => footAt(geo, p);
 // the walk as a line that follows the floor, with the stretch of the route each piece belongs to
 function trail(s) {
   const { pts, legs } = walk(s),
@@ -453,7 +467,7 @@ function asWas(d) {
 // the floor of a part, or the end of a slope, as it was when the drag began plus dz
 function level(d, dz) {
   asWas(d);
-  raise(app.scene.parts, part(), snap(dz), (q) => isOn(app.scene.parts, q, part()));
+  raise(app.scene.parts, part(), snap(dz), (q) => isOn(app.scene.parts, q, part()), standers(app.scene));
   return signed(part().z);
 }
 function climb(p, o, e, dz) {
@@ -671,8 +685,14 @@ function draw() {
       const n = solid ? [h.nx, h.ny, h.nz] : [h.nx, h.ny, 0],
         m = Math.hypot(...n) || 1,
         k = (2 * (d[0] * n[0] + d[1] * n[1] + d[2] * n[2])) / (m * m);
+      const was = d;
       d = d.map((v, i) => v - k * n[i]);
       p = q.map((v, i) => v + (n[i] / m) * 1e-4);
+      if (h.part.cells && !h.part.wall && K.inside(geo, ...p) < 0) {
+        // right into a corner: straight back
+        d = was.map((v) => -v);
+        p = q.map((v, i) => v - was[i] * 1e-3);
+      }
       a = s;
     }
     [0.9, 0.5, 0.26].forEach((v, k) => {
@@ -957,4 +977,4 @@ new ResizeObserver(() => {
   V.refit = false;
   app.full ? fitBest() : first ? fit() : redraw();
 }).observe($('view'));
-export { V, geo, plane, cam, proj, floor, sight, spot, nudge, heights, under, trail, srcZ, micZ, level, lift, faceUnder, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };
+export { V, geo, plane, cam, proj, floor, sight, spot, nudge, heights, land, trail, srcZ, micZ, level, lift, faceUnder, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };

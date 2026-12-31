@@ -551,24 +551,31 @@ const Core = (() => {
     }
     return -1;
   }
-  // floor and ceiling at x, y: of the lowest space there, or null outside
-  function span(S, x, y) {
+  // the open spaces above one another at x, y, lowest first: [floor, ceiling] of each. Parts that overlap make one space
+  function levels(S, x, y) {
     const n = gather(S, x, y, -1e4, 0, 0, 1),
-      { ti, to } = S;
-    let lo = Infinity,
-      hi;
-    for (let i = 0; i < n; i++) if (ti[i] < lo) lo = ti[i];
-    if (lo === Infinity) return null;
-    hi = lo;
-    for (let more = true; more; ) {
-      more = false;
-      for (let i = 0; i < n; i++)
-        if (ti[i] <= hi + 1e-6 && to[i] > hi + 1e-6) {
-          hi = to[i];
-          more = true;
-        }
+      A = [],
+      out = [];
+    for (let i = 0; i < n; i++) A.push([S.ti[i], S.to[i]]);
+    A.sort((p, q) => p[0] - q[0]);
+    for (const q of A) {
+      const l = out[out.length - 1];
+      if (l && q[0] <= l[1] + 1e-6) l[1] = Math.max(l[1], q[1]);
+      else out.push(q);
     }
-    return [lo - 1e4, hi - 1e4];
+    for (const q of out) {
+      q[0] -= 1e4;
+      q[1] -= 1e4;
+    }
+    return out;
+  }
+  // the one of them nearest to height near; without it the lowest. Null outside
+  function span(S, x, y, near) {
+    const L = levels(S, x, y);
+    if (!L.length) return null;
+    if (near === undefined || L.length === 1) return L[0];
+    const off = (q) => Math.max(0, q[0] - near, near - q[1]);
+    return L.reduce((p, q) => (off(q) < off(p) ? q : p));
   }
   // the ground out in the open: level with the nearest part
   function ground(S, x, y) {
@@ -594,8 +601,8 @@ const Core = (() => {
     return z;
   }
   // the height of something held up metres above the floor at x, y, kept under the ceiling
-  function ear(S, x, y, up) {
-    const s = span(S, x, y);
+  function ear(S, x, y, up, near) {
+    const s = span(S, x, y, near);
     return s ? s[0] + Math.max(0.05, Math.min(up, s[1] - s[0] - 0.1)) : ground(S, x, y) + up;
   }
   function rng(a) {
@@ -740,7 +747,7 @@ const Core = (() => {
   function around(S, src, lis) {
     // [] when the mic is in plain view
     if (clearLine(S, src, lis)) return [];
-    const N = [src, lis, ...edges(S, Math.min(...[src, lis].map((q) => q[2] - (span(S, q[0], q[1]) || [ground(S, q[0], q[1])])[0])))];
+    const N = [src, lis, ...edges(S, Math.min(...[src, lis].map((q) => q[2] - (span(S, q[0], q[1], q[2]) || [ground(S, q[0], q[1])])[0])))];
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     S.P.forEach((P) => {
       if (!P.wall) return;
@@ -1655,6 +1662,8 @@ const Core = (() => {
     lean,
     floorOf,
     span,
+    levels,
+    ground,
     ear,
     edges,
     around,

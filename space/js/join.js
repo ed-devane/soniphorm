@@ -127,11 +127,11 @@ function joinTo(parts, q, f, p, g) {
 function link(scene, p, g, q, f) {
   const parts = scene.parts,
     all = parts.filter((r) => r === p || isOn(parts, r, p)),
-    G = K.compile(all.map((r) => ({ ...r, z: 0, rise: 0, doors: [] }))),
+    G = K.compile(all.map((r) => ({ ...r, doors: [] }))),
     was = new Map(all.map((r) => [r, { ...r }])),
     // which of the moving parts holds this point, and where in it
     hold = (pt) => {
-      const i = K.inside(G, pt[0], pt[1], 1);
+      const i = K.inside(G, pt[0], pt[1], (pt[2] || 0) + 0.3);
       if (i < 0) return null;
       const r = all[i],
         c = Math.cos(r.rot * RAD),
@@ -152,6 +152,7 @@ function link(scene, p, g, q, f) {
     const at = turned(h[0], h[1], h[2]);
     pt[0] = tidy(h[0].x + at[0]);
     pt[1] = tidy(h[0].y + at[1]);
+    pt[2] = tidy((pt[2] || 0) + (h[0].z || 0) - (was.get(h[0]).z || 0));
   }
   scene.src = [...scene.route[0]];
   return true;

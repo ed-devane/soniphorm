@@ -3,7 +3,7 @@ import { app } from './app.js';
 import { $, BIG, K, RAD, clamp, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
 import { norm, fresh, pat, save, mark, part } from './state.js';
 import { V, geo, plane, cam, proj, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
-import { slopes, endZ, setEnd, raise, angle, srcAt, micAt3 } from './height.js';
+import { slopes, floorIn, standers, endZ, setEnd, raise, angle, srcAt, micAt3 } from './height.js';
 import { round, faceName, isOn, joinTo, seat } from './join.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
@@ -198,7 +198,7 @@ const levelT = (v) => (v ? (v > 0 ? '+' : '') + m1(v) : 'Ground');
 const climbT = (p) => (v) => (v ? `${m1(Math.abs(v))} ${v > 0 ? 'up' : 'down'}, ${angle(p)}°` : 'Level');
 // a slider for how high the source (up) or the mic (micUp) is held, as far as the ceiling there
 function heightBox(k, at) {
-  const v = K.span(geo, at[0], at[1]),
+  const v = K.span(geo, at[0], at[1], at[2]),
     top = v ? Math.max(0.5, Math.floor((v[1] - v[0] - 0.1) * 10) / 10) : 20;
   return slider(k, 'Height above the floor', 0.2, top, 0.1, Math.min(app.scene[k], top), m1);
 }
@@ -424,7 +424,7 @@ function panel() {
     bind('ang', deg, set('rot'));
     bind('lev', levelT, (v) => {
       mark(p.id + 'lev');
-      raise(app.scene.parts, p, v - (p.z || 0), (q) => isOn(app.scene.parts, q, p));
+      raise(app.scene.parts, p, v - (p.z || 0), (q) => isOn(app.scene.parts, q, p), standers(app.scene));
       rebuild();
       changed();
       redraw();
@@ -546,7 +546,10 @@ function panel() {
         lim = Math.max(0, Math.min(q.w, q.type === 'wedge' ? q.w2 : q.w) / 2 - 0.4),
         y = q.type === 'wall' ? -4 : clamp(-(s.src[0] - q.x) * n + (s.src[1] - q.y) * c, -lim, lim),
         e = Math.max(0.5, q.l / 2 - 1),
-        at = (x) => [q.x + x * c - y * n, q.y + x * n + y * c];
+        at = (x) => {
+          const p = [q.x + x * c - y * n, q.y + x * n + y * c];
+          return [...p, floorIn(q, ...p)];
+        };
       mark();
       s.route = [at(-e), at(e)];
       s.src = [...s.route[0]];

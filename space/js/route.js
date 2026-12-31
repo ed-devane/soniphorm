@@ -2,17 +2,17 @@
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, NAMES } from './spaces.js';
 import { plane, geo } from './view.js';
-import { srcAt } from './height.js';
+import { srcAt, tilted } from './height.js';
 import { walkPath } from './path.js';
 
-// from one point of the way to the next, counting a drop like any other metres (see withFalls in path.js)
-const gap = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) + (b[3] || 0) - (a[2] || 0) - (a[3] || 0));
+// from one point of the way to the next, up and down included
+const gap = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0));
 const rlen = (R = walkPath(app.scene)) => R.reduce((a, p, i) => (i ? a + gap(R[i - 1], p) : 0), 0);
 function pt(d, R) {
   for (let i = 1; i < R.length; i++) {
     const l = gap(R[i - 1], R[i]);
     if (d <= l || i === R.length - 1) {
-      const t = l > 1e-3 ? clamp(d / l, 0, 1) : 0; // the step over an edge has no in-between
+      const t = l ? clamp(d / l, 0, 1) : 0;
       return [0, 1, 2].map((k) => (R[i - 1][k] || 0) + ((R[i][k] || 0) - (R[i - 1][k] || 0)) * t);
     }
     d -= l;
@@ -35,12 +35,20 @@ function along(d, s = app.scene) {
 const partAt = () => {
   const p = pt(app.distance, walkPath(app.scene)),
     i = K.inside(geo, ...srcAt(app.scene, geo, p));
-  return i < 0 ? null : app.scene.parts[geo.P[i].own];
+  return i < 0 ? null : app.scene.parts[i];
 };
 const around = (p) => {
-  const r = [];
+  const r = [],
+    tilt = tilted(app.scene.parts), // then along the real floor, not in plan
+    q = tilt ? srcAt(app.scene, geo, p) : [p[0], p[1], Z],
+    on = tilt ? K.inside(geo, ...q) : -1,
+    { gx, gy } = on < 0 ? { gx: 0, gy: 0 } : geo.P.find((P) => P.own === on);
   for (let i = 0; i < 40; i++) {
-    const h = K.hit(plane, p[0], p[1], Z, Math.cos((i * Math.PI) / 20 + 0.01), Math.sin((i * Math.PI) / 20 + 0.01), 0);
+    const x = Math.cos((i * Math.PI) / 20 + 0.01),
+      y = Math.sin((i * Math.PI) / 20 + 0.01),
+      z = gx * x + gy * y,
+      m = Math.hypot(1, z),
+      h = K.hit(tilt ? geo : plane, ...q, x / m, y / m, z / m);
     if (h) r.push(h.t);
   }
   return r;
