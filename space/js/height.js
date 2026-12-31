@@ -3,7 +3,13 @@ import { K, RAD, clamp } from './spaces.js';
 
 const DEEP = 60; // how far up or down a part may be, in metres
 const slopes = (p) => p.type === 'tunnel' || p.type === 'corridor' || p.type === 'wedge';
-const srcAt = (s, G, p) => [p[0], p[1], K.ear(G, p[0], p[1], s.up)];
+// p may have a third number, for a source on its way down a drop: metres above its usual height
+const srcAt = (s, G, p) => {
+  const z = K.ear(G, p[0], p[1], s.up);
+  if (!p[2]) return [p[0], p[1], z];
+  const v = K.span(G, p[0], p[1]);
+  return [p[0], p[1], v ? Math.max(z, Math.min(z + p[2], v[1] - 0.1)) : z + p[2]];
+};
 // p: where the source is, for a mic that travels with it
 const micAt3 = (s, G, p) => (s.carry ? srcAt(s, G, p) : [s.lis[0], s.lis[1], K.ear(G, s.lis[0], s.lis[1], s.micUp)]);
 // the same parts all on one flat floor: walking is worked out in plan

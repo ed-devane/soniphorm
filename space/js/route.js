@@ -1,16 +1,19 @@
 // The walked route and the walls around it.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, NAMES } from './spaces.js';
-import { plane } from './view.js';
+import { plane, geo } from './view.js';
+import { srcAt } from './height.js';
 import { walkPath } from './path.js';
 
-const rlen = (R = walkPath(app.scene)) => R.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]) : 0), 0);
+// from one point of the way to the next, counting a drop like any other metres (see withFalls in path.js)
+const gap = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) + (b[3] || 0) - (a[2] || 0) - (a[3] || 0));
+const rlen = (R = walkPath(app.scene)) => R.reduce((a, p, i) => (i ? a + gap(R[i - 1], p) : 0), 0);
 function pt(d, R) {
   for (let i = 1; i < R.length; i++) {
-    const l = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]);
+    const l = gap(R[i - 1], R[i]);
     if (d <= l || i === R.length - 1) {
-      const t = l ? clamp(d / l, 0, 1) : 0;
-      return [R[i - 1][0] + (R[i][0] - R[i - 1][0]) * t, R[i - 1][1] + (R[i][1] - R[i - 1][1]) * t];
+      const t = l > 1e-3 ? clamp(d / l, 0, 1) : 0; // the step over an edge has no in-between
+      return [0, 1, 2].map((k) => (R[i - 1][k] || 0) + ((R[i][k] || 0) - (R[i - 1][k] || 0)) * t);
     }
     d -= l;
   }
@@ -18,16 +21,21 @@ function pt(d, R) {
 }
 function along(d, s = app.scene) {
   const R = walkPath(s),
-    T = rlen(R),
-    a = pt(Math.max(0, d - 0.8), R),
-    b = pt(Math.min(T, d + 0.8), R),
-    h = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    T = rlen(R);
+  let a, b;
+  // on the way straight down it keeps facing the way it was going
+  for (let r = 0.8; ; r *= 1.5) {
+    a = pt(Math.max(0, d - r), R);
+    b = pt(Math.min(T, d + r), R);
+    if (r > T || Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.3) break;
+  }
+  const h = Math.atan2(b[1] - a[1], b[0] - a[0]);
   return { p: pt(d, R), h, a: h + s.face * RAD };
 }
 const partAt = () => {
   const p = pt(app.distance, walkPath(app.scene)),
-    i = K.inside(plane, p[0], p[1], Z);
-  return i < 0 ? null : app.scene.parts[i];
+    i = K.inside(geo, ...srcAt(app.scene, geo, p));
+  return i < 0 ? null : app.scene.parts[geo.P[i].own];
 };
 const around = (p) => {
   const r = [];

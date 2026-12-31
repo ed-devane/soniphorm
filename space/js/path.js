@@ -1,6 +1,6 @@
 // The way actually walked: through the points of the route in order, bending round corners by itself to stay inside the walls.
 import { K, RAD, Z } from './spaces.js';
-import { levelled } from './height.js';
+import { levelled, tilted } from './height.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function clear(geo, a, b) {
@@ -70,6 +70,74 @@ const spaceOf = (parts) => {
   const k = JSON.stringify(parts);
   return [k, remember(k, () => space(parts))];
 };
+// Where the floor drops away, or a wall has to be climbed, the way goes straight down or up, just clear of the edge. A point may
+// have a third number: metres above the usual height over the floor there. The fourth is how far the floor has dropped since
+// the start, all steps together. The two added up tell how far the way goes down or up, which counts like any other metres
+function withFalls(parts, { pts, legs }) {
+  if (!tilted(parts)) return { pts, legs };
+  const G = K.compile(parts),
+    out = [pts[0]],
+    ol = [];
+  let down = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1],
+      b = pts[i],
+      L = dist(a, b),
+      at = (t) => [a[0] + ((b[0] - a[0]) * t) / L, a[1] + ((b[1] - a[1]) * t) / L],
+      floor = (t) => K.ear(G, ...at(t), 0.05),
+      drops = [],
+      n = L > 0.01 ? Math.ceil(L / 0.1) : 0,
+      add = (t, h) => {
+        out.push([...at(t), h, down]);
+        ol.push(legs[i - 1]);
+      };
+    let z = n && floor(0);
+    for (let k = 1; k <= n; k++) {
+      const y = floor((L * k) / n);
+      if (Math.abs(y - z) > 0.13) {
+        // steeper than any slope can be: close in on the edge
+        let lo = (L * (k - 1)) / n,
+          hi = (L * k) / n,
+          zl = z,
+          zh = y;
+        while (hi - lo > 1e-4) {
+          const m = (lo + hi) / 2,
+            zm = floor(m);
+          if (Math.abs(zm - zl) > Math.abs(zh - zm)) {
+            hi = m;
+            zh = zm;
+          } else {
+            lo = m;
+            zl = zm;
+          }
+        }
+        if (Math.abs(zl - zh) > 0.05) drops.push({ lo, hi, h: zl - zh });
+      }
+      z = y;
+    }
+    drops.forEach(({ lo, hi, h }, k) => {
+      if (h > 0) {
+        // over the edge, then down
+        const t = hi + Math.min(0.4, ((k + 1 < drops.length ? drops[k + 1].lo : L) - hi) / 2);
+        add(lo, 0);
+        down -= h;
+        add(hi, h);
+        add(t, h);
+        add(t, 0);
+      } else {
+        const t = lo - Math.min(0.4, (lo - (k ? drops[k - 1].hi : 0)) / 2);
+        add(t, 0);
+        add(t, -h);
+        add(lo, -h);
+        down -= h;
+        add(hi, 0);
+      }
+    });
+    out.push([b[0], b[1], 0, down]);
+    ol.push(legs[i - 1]);
+  }
+  return { pts: out, legs: ol };
+}
 // { pts, legs }: the corners walked through, and for each stretch which route point it sets out from
 function walk(s) {
   const [k, sp] = spaceOf(s.parts);
@@ -84,7 +152,7 @@ function walk(s) {
         legs.push(i - 1);
       }
     }
-    return { pts, legs };
+    return withFalls(s.parts, { pts, legs });
   });
 }
 const walkPath = (s) => walk(s).pts;

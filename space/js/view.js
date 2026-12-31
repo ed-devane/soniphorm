@@ -89,7 +89,7 @@ function under(sx, sy, fn, near) {
 }
 const srcZ = (p) => srcAt(shown(), geo, p)[2],
   micZ = (p) => K.ear(geo, p[0], p[1], shown().micUp),
-  footZ = (p) => K.ear(geo, p[0], p[1], 0.05) - 0.05;
+  footZ = (p) => (p[2] ? srcZ(p) - shown().up : K.ear(geo, p[0], p[1], 0.05) - 0.05);
 // the walk as a line that follows the floor, with the stretch of the route each piece belongs to
 function trail(s) {
   const { pts, legs } = walk(s),
@@ -97,7 +97,7 @@ function trail(s) {
   for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]],
       n = tilted(s.parts) ? clamp(Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5), 1, 400) : 1;
-    for (let k = 1; k <= n; k++) out.push({ q: srcAt(s, geo, [0, 1].map((d) => a[d] + ((b[d] - a[d]) * k) / n)), leg: legs[i - 1] });
+    for (let k = 1; k <= n; k++) out.push({ q: srcAt(s, geo, [0, 1, 2].map((d) => (a[d] || 0) + (((b[d] || 0) - (a[d] || 0)) * k) / n)), leg: legs[i - 1] });
   }
   return out;
 }
