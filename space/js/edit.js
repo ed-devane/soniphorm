@@ -3,7 +3,7 @@ import { app } from './app.js';
 import { $, K, RAD, clamp, snap } from './spaces.js';
 import { startAtSource, norm, pat, mark, part } from './state.js';
 import { V, geo, cam, proj, floor, rebuild, redraw, here, under, faceUnder, trail, srcZ, micZ, level, lift, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
-import { remove, panel, syncRot, syncMic } from './panels.js';
+import { remove, copyPart, panel, syncRot, syncMic } from './panels.js';
 import { keepInside, standing } from './path.js';
 import { changed, aim } from './audio.js';
 import { slide, same, link, isOn, facePos } from './join.js';
@@ -101,6 +101,12 @@ $('c0').addEventListener('pointerdown', (e) => {
     k = 'pull';
     if (hd.k === 'door') app.door = hd.i;
   } else if (k === 'orbit' && app.mode === 'build' && app.selected && pick(x, y) === app.selected) k = 'part';
+  // Ctrl (or Cmd): copy the part under the pointer
+  const twin = (e.ctrlKey || e.metaKey) && app.mode === 'build' ? app.scene.parts.find((q) => q.id === pick(x, y)) : null;
+  if (twin) {
+    drag = { k: 'copy', twin, x, y, f: floor(x, y, twin.z || 0), moved: false };
+    return;
+  }
   const p = part(),
     f = floor(x, y, hd ? hd.q[2] : k === 'part' ? p.z || 0 : 0);
   drag = {
@@ -154,6 +160,15 @@ $('c0').addEventListener('pointermove', (e) => {
     drag.moved = true;
     app.hover = null;
     if (drag.k !== 'orbit') mark();
+    if (drag.k === 'copy') {
+      copyPart(drag.twin, true);
+      Object.assign(drag, {
+        k: 'part',
+        p: [part().x, part().y],
+        all: app.scene.parts.map((q) => ({ id: q.id, z: q.z, rise: q.rise })),
+        was: { src: [...app.scene.src], lis: [...app.scene.lis] },
+      });
+    }
     if (drag.k === 'bend') {
       // pulling the line puts a new point there
       app.scene.route.splice(drag.i + 1, 0, [0, 0]);
@@ -315,6 +330,9 @@ const up = (e) => {
         panel();
         changed();
       }
+    } else if (drag.k === 'copy') {
+      mark();
+      copyPart(drag.twin);
     } else if (drag.k === 'orbit' || drag.k === 'part') {
       // the first tap selects a part, the next one a face of it
       const id = pick(x, y);

@@ -2,7 +2,7 @@
 import { app } from './app.js';
 import { $, BIG, K, RAD, clamp, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
 import { norm, fresh, pat, save, mark, part } from './state.js';
-import { V, geo, plane, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
+import { V, geo, plane, cam, proj, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
 import { slopes, endZ, setEnd, raise, angle, srcAt, micAt3 } from './height.js';
 import { round, faceName, isOn, joinTo, seat } from './join.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
@@ -12,20 +12,48 @@ import { changed, levels, aim } from './audio.js';
 import { setMode } from './modes.js';
 import { dial, dialText, dialAz } from './dial.js';
 
-// a clear place for a part that is not joined to anything, as near as possible to the middle of the view
-function alone(n) {
+// a clear place for a part that is not joined to anything, as near as possible to X, Y: by itself the middle of the view
+function alone(n, X = V.tx, Y = V.ty) {
+  const c = Math.cos(n.rot * RAD),
+    s = Math.sin(n.rot * RAD);
   const room = (x, y) => {
     for (let i = -6; i <= 6; i++)
-      for (let k = -4; k <= 4; k++) if (K.inside(plane, x + (i / 6) * (n.l / 2 + 1), y + (k / 4) * (n.w / 2 + 1), 1) >= 0) return false;
+      for (let k = -4; k <= 4; k++) {
+        const u = (i / 6) * (n.l / 2 + 1),
+          v = (k / 4) * (n.w / 2 + 1);
+        if (K.inside(plane, x + u * c - v * s, y + u * s + v * c, 1) >= 0) return false;
+      }
     return true;
   };
   for (let r = 0; r < 300; r += 2)
     for (let i = 0; i < (r ? 16 : 1); i++) {
-      const x = snap(V.tx + r * Math.cos((i * Math.PI) / 8)),
-        y = snap(V.ty + r * Math.sin((i * Math.PI) / 8));
+      const x = snap(X + r * Math.cos((i * Math.PI) / 8)),
+        y = snap(Y + r * Math.sin((i * Math.PI) / 8));
       if (room(x, y)) return [x, y];
     }
-  return [snap(V.tx), snap(V.ty)];
+  return [snap(X), snap(Y)];
+}
+// a copy of p, not joined to anything, selected. In a clear spot next to p, or with here right where p is, to be dragged away
+function copyPart(p, here) {
+  const n = { ...JSON.parse(JSON.stringify(p)), id: app.uid++ };
+  delete n.join;
+  if (!here) [n.x, n.y] = alone(n, p.x, p.y);
+  app.scene.parts.push(n);
+  app.selected = n.id;
+  app.face = app.hover = null;
+  rebuild();
+  // all of it in sight?
+  const R = Math.hypot(n.l, n.type === 'wall' ? 0 : n.w) / 2,
+    seen = [0, 1, 2, 3].every((i) =>
+      [n.z || 0, (n.z || 0) + n.h].every((z) => {
+        const [x, y] = proj(cam(), n.x + R * Math.cos((i * Math.PI) / 2 + n.rot * RAD), n.y + R * Math.sin((i * Math.PI) / 2 + n.rot * RAD), z);
+        return x > 0 && y > 0 && x < V.W && y < V.H;
+      }),
+    );
+  if (!here && !seen) fit();
+  panel();
+  changed();
+  redraw();
 }
 // says what the next part will do
 function nextPart() {
@@ -51,7 +79,7 @@ $('pal').innerHTML = `<div id="mine"></div><h2>START FROM</h2>${starts(false)}<h
   .map((t) => `<button class="p" data-add="${t}">${NAMES[t]}</button>`)
   .join(
     '',
-  )}</div><p class="hint" style="padding:12px 6px">Parts that overlap open into each other.</p><h2>EXAMPLES</h2>${starts(true)}`;
+  )}</div><p class="hint" style="padding:12px 6px">Parts that overlap open into each other. Ctrl-click a part to copy it, or Ctrl-drag to pull a copy out.</p><h2>EXAMPLES</h2>${starts(true)}`;
 $('pal').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -450,13 +478,7 @@ function panel() {
     if ($('dup')) {
       $('dup').onclick = () => {
         mark();
-        const n = { ...p, open: { ...p.open }, doors: (p.doors || []).map((d) => ({ ...d })), join: undefined, id: app.uid++, x: p.x + 2, y: p.y + 2 };
-        app.scene.parts.push(n);
-        app.selected = n.id;
-        rebuild();
-        panel();
-        changed();
-        redraw();
+        copyPart(p);
       };
       $('del').onclick = remove;
     }
@@ -704,4 +726,4 @@ function syncMic() {
   $('dial').setAttribute('aria-valuenow', app.scene.maz);
 }
 let dialWas = '';
-export { remove, panel, syncRot, syncMic };
+export { copyPart, remove, panel, syncRot, syncMic };
