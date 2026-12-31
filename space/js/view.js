@@ -6,6 +6,7 @@ import { norm, pat, rig, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
 import { walkPath, walk } from './path.js';
+import { seatAll, isOn, faceAlong, facePoints, same as sameFace } from './join.js';
 import { along, pt as routeAt, rlen } from './route.js';
 
 const V = { yaw: -62, pitch: 46, s: 12, tx: 0, ty: 0, W: 800, H: 500 };
@@ -196,6 +197,7 @@ function lines(p) {
 }
 function rebuild() {
   // world polylines, minus what lies inside a neighbour, plus doorway outlines
+  if (!app.preview) seatAll(app.scene.parts, app.selected);
   geo = K.compile(shown().parts);
   plane = K.compile(levelled(shown().parts));
   edges = [];
@@ -391,7 +393,15 @@ const hpx = (c, h) => {
     r = h.arrow ? 36 : h.ax[2] ? 30 : 20;
   return [q[0] + ((e[0] - q[0]) / n) * r, q[1] + ((e[1] - q[1]) / n) * r];
 }; // on short stems, so the part itself stays free to grab
-// the end or side chosen for the next part to join: { id, k, turn }
+// the face of the selected part under the pointer
+function faceUnder(x, y) {
+  const p = part(),
+    c = cam(),
+    f = floor(x, y, 0),
+    v = [c.ce * c.ca, c.ce * c.sa, c.se];
+  return p ? faceAlong(p, [f[0] + v[0] * 400, f[1] + v[1] * 400, v[2] * 400], v.map((q) => -q)) : null;
+}
+// the face chosen for the next part to join: { id, k, turn }
 const isFace = (h) => {
   const f = app.face;
   return !!f && f.id === app.selected && f.k === h.k && f.turn === h.turn && ['far', 'near', 'left', 'right', 'dia'].includes(h.k);
@@ -422,7 +432,7 @@ function level(d, dz) {
     q.z = w.z || 0;
     q.rise = w.rise || 0;
   });
-  raise(app.scene.parts, part(), snap(dz));
+  raise(app.scene.parts, part(), snap(dz), (q) => isOn(app.scene.parts, q, part()));
   return signed(part().z);
 }
 function climb(p, o, e, dz) {
@@ -473,20 +483,7 @@ function pull(d, x, y, shift) {
       v.a = norm(Math.atan2(Y, X) / RAD);
       return v.a + '°';
     }
-    let best = Infinity;
-    for (const [k, S] of Object.entries(K.sides(p))) {
-      if (S.half < 0.45) continue;
-      const dx = X - S.c[0],
-        dy = Y - S.c[1],
-        u = dx * S.t[0] + dy * S.t[1],
-        m = Math.hypot(dx * S.n[0] + dy * S.n[1], Math.max(0, Math.abs(u) - S.half));
-      if (m < best) {
-        best = m;
-        v.s = k;
-        v.u = clamp(u / Math.max(0.1, S.half - v.w / 2), -1, 1);
-        if (Math.abs(v.u) < 0.05) v.u = 0; // settles in the middle
-      }
-    }
+    Object.assign(v, K.nearWall(p, X, Y, v.w));
     return '';
   }
   if (d.h.k === 'turn') {
@@ -653,6 +650,16 @@ function draw() {
     });
   }
   g.globalAlpha = 1;
+  if (app.mode === 'build' && part())
+    [app.face, sameFace(app.face, app.hover) ? null : app.hover].forEach((f, i) => {
+      if (!f || f.id !== app.selected) return;
+      const q = new Path2D();
+      facePoints(part(), f).forEach((v, k) => (k ? q.lineTo(...proj(c, ...v)) : q.moveTo(...proj(c, ...v))));
+      q.closePath();
+      g.fillStyle = i ? 'rgba(79,70,229,.09)' : 'rgba(79,70,229,.3)';
+      g.fill(q);
+      if (!i) st(g, q, '#4f46e5', 3);
+    });
   st(g, P[0][0], '#111', 0.9);
   st(g, P[0][1], '#4f46e5', 1.5);
   if (app.mode === 'walk' || (app.preview && app.previewWalk)) {
@@ -903,4 +910,4 @@ new ResizeObserver(() => {
   V.refit = false;
   app.full ? fitBest() : first ? fit() : redraw();
 }).observe($('view'));
-export { V, geo, plane, cam, proj, floor, under, trail, srcZ, micZ, level, lift, isFace, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };
+export { V, geo, plane, cam, proj, floor, under, trail, srcZ, micZ, level, lift, faceUnder, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };

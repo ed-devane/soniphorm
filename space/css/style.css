@@ -671,3 +671,10 @@ audio {
 .saved small {
   color: var(--mid);
 }
+#joinTo {
+  padding: 2px 6px 8px;
+}
+#joinTo button {
+  min-height: 30px;
+  padding: 0 10px;
+}

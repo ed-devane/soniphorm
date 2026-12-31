@@ -2,8 +2,9 @@
 import { app } from './app.js';
 import { $, BIG, K, RAD, clamp, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
 import { norm, fresh, pat, save, mark, part } from './state.js';
-import { V, geo, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
+import { V, geo, plane, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
 import { slopes, endZ, setEnd, raise, angle, srcAt, micAt3 } from './height.js';
+import { round, faceName, isOn, joinTo, seat } from './join.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
 import { doorSpot } from './path.js';
@@ -11,36 +12,46 @@ import { changed, levels, aim } from './audio.js';
 import { setMode } from './modes.js';
 import { dial, dialText, dialAz } from './dial.js';
 
-// puts a new part against the end or side that was chosen, or else the first free one, on the same floor
-function join(p, n, t) {
-  const open = handles(p),
-    f = app.face && app.face.id === p.id && open.find((h) => h.k === app.face.k && h.turn === app.face.turn),
-    h = f || ['far', 'near', 'left', 'right', 'dia'].map((k) => open.find((q) => q.k === k)).find(Boolean),
-    round = (k) => k === 'dome' || k === 'round',
-    rd = round(p.type),
-    k = h ? h.k : 'far',
-    S = rd ? null : K.sides(p)[k],
-    out = S ? S.n : [Math.cos((h && h.turn ? h.turn : 0) * RAD), Math.sin((h && h.turn ? h.turn : 0) * RAD)],
-    at = S ? S.c : [(out[0] * p.l) / 2, (out[1] * p.l) / 2],
-    c = Math.cos(p.rot * RAD),
-    s = Math.sin(p.rot * RAD),
-    dir = [out[0] * c - out[1] * s, out[0] * s + out[1] * c],
-    d = n.type === 'wall' ? 0 : n.l / 2 - (rd || round(t) ? 0.8 : 0.4);
-  n.x = Math.round((p.x + at[0] * c - at[1] * s + dir[0] * d) * 100) / 100;
-  n.y = Math.round((p.y + at[0] * s + at[1] * c + dir[1] * d) * 100) / 100;
-  n.rot = norm(Math.atan2(dir[1], dir[0]) / RAD);
-  n.z = Math.round(endZ(p, (2 * at[0]) / p.l) * 100) / 100;
+// a clear place for a part that is not joined to anything, as near as possible to the middle of the view
+function alone(n) {
+  const room = (x, y) => {
+    for (let i = -6; i <= 6; i++)
+      for (let k = -4; k <= 4; k++) if (K.inside(plane, x + (i / 6) * (n.l / 2 + 1), y + (k / 4) * (n.w / 2 + 1), 1) >= 0) return false;
+    return true;
+  };
+  for (let r = 0; r < 300; r += 2)
+    for (let i = 0; i < (r ? 16 : 1); i++) {
+      const x = snap(V.tx + r * Math.cos((i * Math.PI) / 8)),
+        y = snap(V.ty + r * Math.sin((i * Math.PI) / 8));
+      if (room(x, y)) return [x, y];
+    }
+  return [snap(V.tx), snap(V.ty)];
+}
+// says what the next part will do
+function nextPart() {
+  const p = part(),
+    f = app.mode === 'build' && p && app.face && app.face.id === p.id ? app.face : null;
+  $('joinTo').innerHTML = f
+    ? `The next part joins the <b>${faceName(p, f)}</b>. <button id="unface">Clear</button>`
+    : 'The next part stands on its own. To join it to another, tap a part, then tap one of its walls.';
+  if (f)
+    $('unface').onclick = (e) => {
+      e.stopPropagation();
+      app.face = null;
+      nextPart();
+      redraw();
+    };
 }
 const starts = (eg) =>
   `<div class="cards" style="padding:6px">${Object.keys(PRE)
     .filter((k) => !!PRE[k].eg === eg)
     .map((k) => card(k, PRE[k].n))
     .join('')}</div>`;
-$('pal').innerHTML = `<div id="mine"></div><h2>START FROM</h2>${starts(false)}<h2>ADD A PART</h2><div class="parts">${Object.keys(NAMES)
+$('pal').innerHTML = `<div id="mine"></div><h2>START FROM</h2>${starts(false)}<h2>ADD A PART</h2><p class="hint" id="joinTo"></p><div class="parts">${Object.keys(NAMES)
   .map((t) => `<button class="p" data-add="${t}">${NAMES[t]}</button>`)
   .join(
     '',
-  )}</div><p class="hint" style="padding:12px 6px">Tap an end or a side of the selected part, then add a part to join it there. Parts that overlap open into each other.</p><h2>EXAMPLES</h2>${starts(true)}`;
+  )}</div><p class="hint" style="padding:12px 6px">Parts that overlap open into each other.</p><h2>EXAMPLES</h2>${starts(true)}`;
 $('pal').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -60,13 +71,12 @@ $('pal').onclick = (e) => {
     const t = b.dataset.add,
       p = part(),
       n = mk(t);
-    if (p && p.type !== 'wall') {
-      join(p, n, t);
+    if (p && t !== 'wall' && app.face && app.face.id === p.id) {
+      joinTo(app.scene.parts, p, app.face, n);
       n.mat = p.mat;
       n.rough = p.rough;
     } else if (app.scene.parts.length) {
-      n.x = snap(V.tx);
-      n.y = snap(V.ty);
+      [n.x, n.y] = alone(n);
     } else {
       // the first part of an empty design: put the source, the mic and the route in it
       Object.assign(app.scene, inside(n));
@@ -267,7 +277,47 @@ function bindDoors(p) {
     redraw();
   };
 }
+// a part that is joined to another one
+function joinBox(p) {
+  const q = p.join && app.scene.parts.find((r) => r.id === p.join.id);
+  if (!q) return '';
+  const j = p.join;
+  return `<section><h2>Joined</h2><p class="hint">To the ${faceName(q, { k: round(q) ? 'dia' : j.s })}. It follows when that moves or changes. Drag it to slide it along the walls.</p>${
+    round(q) ? slider('ja', 'Place round the wall', 0, 359, 1, Math.round(j.a), deg) : slider('ju', 'Place along the wall', -100, 100, 5, Math.round(j.u * 100), place)
+  }<div class="two"><button id="jout">Straight out</button><button id="joff">Let go</button></div></section>`;
+}
+function bindJoin(p) {
+  if (!$('joff')) return;
+  const go = (f) => {
+    f(p.join);
+    seat(app.scene.parts, p);
+    rebuild();
+    changed();
+    redraw();
+  };
+  bind('ja', deg, (v) => {
+    mark(p.id + 'join');
+    go((j) => (j.a = v));
+  });
+  bind('ju', place, (v) => {
+    mark(p.id + 'join');
+    go((j) => (j.u = v / 100));
+  });
+  $('jout').onclick = () => {
+    mark();
+    go((j) => (j.da = 0));
+    panel();
+  };
+  $('joff').onclick = () => {
+    mark();
+    delete p.join;
+    changed();
+    panel();
+    redraw();
+  };
+}
 function panel() {
+  nextPart();
   if (!app.spin) app.scene.rot = Math.round(app.scene.rot) % 360;
   const p = app.mode === 'walk' ? partAt() : part();
   let h = '';
@@ -291,7 +341,7 @@ function panel() {
     }
     if (p.type !== 'wall' && p.type !== 'dome')
       h += `<div><h3>Open to the air</h3><div class="row" style="gap:0 14px">${(p.type === 'round' ? (p.cap > 0.05 ? [] : [['top', 'Ceiling']]) : [['near', 'Start'], ['far', 'Far end'], ...(p.type === 'tunnel' ? [] : [['top', 'Ceiling']])]).map(([k, n]) => `<label class="chk"><input type="checkbox" data-open="${k}" ${p.open[k] ? 'checked' : ''}>${n}</label>`).join('')}</div></div>`;
-    h += `</section>${p.type === 'wall' ? '' : doorBox(p)}<section>${surface(p)}</section>`;
+    h += `</section>${joinBox(p)}${p.type === 'wall' ? '' : doorBox(p)}<section>${surface(p)}</section>`;
   } else if (app.mode === 'walk' && p) h += `<section><h2>${NAMES[p.type]}</h2>${surface(p)}</section>`;
   else if (app.mode === 'build') h += `<p class="hint">Tap a part of the drawing to change its size, edges and surface.</p>`;
   $('set').innerHTML =
@@ -308,12 +358,13 @@ function panel() {
       : p
         ? slopes(p)
           ? 'Pull an arrow to stretch or climb, or the dot to swing the end. Hold Shift for up and down'
-          : 'Pull a square to stretch, an arrow to raise or lower. Tap an end or side to add the next part there'
+          : 'Pull a square to stretch, an arrow to raise or lower. Tap a wall to join the next part to it'
         : app.scene.parts.length
           ? 'Drag the source and the mic to place them. Drag elsewhere to orbit'
           : 'Empty. Pick a shape or add a part to begin';
   if (p) {
     bindDoors(p);
+    bindJoin(p);
     const set =
       (k, f = (v) => v) =>
       (v) => {
@@ -343,7 +394,7 @@ function panel() {
     bind('ang', deg, set('rot'));
     bind('lev', levelT, (v) => {
       mark(p.id + 'lev');
-      raise(app.scene.parts, p, v - (p.z || 0));
+      raise(app.scene.parts, p, v - (p.z || 0), (q) => isOn(app.scene.parts, q, p));
       rebuild();
       changed();
       redraw();
@@ -397,7 +448,7 @@ function panel() {
     if ($('dup')) {
       $('dup').onclick = () => {
         mark();
-        const n = { ...p, open: { ...p.open }, doors: (p.doors || []).map((d) => ({ ...d })), id: app.uid++, x: p.x + 2, y: p.y + 2 };
+        const n = { ...p, open: { ...p.open }, doors: (p.doors || []).map((d) => ({ ...d })), join: undefined, id: app.uid++, x: p.x + 2, y: p.y + 2 };
         app.scene.parts.push(n);
         app.selected = n.id;
         rebuild();

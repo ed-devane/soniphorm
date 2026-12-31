@@ -2,10 +2,11 @@
 import { app } from './app.js';
 import { $, K, RAD, clamp, snap } from './spaces.js';
 import { startAtSource, norm, pat, mark, part } from './state.js';
-import { V, geo, cam, proj, floor, rebuild, redraw, here, under, trail, srcZ, micZ, level, lift, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
+import { V, geo, cam, proj, floor, rebuild, redraw, here, under, faceUnder, trail, srcZ, micZ, level, lift, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, panel, syncRot, syncMic } from './panels.js';
 import { keepInside, standing } from './path.js';
 import { changed, aim } from './audio.js';
+import { slide, same } from './join.js';
 
 const ptr = new Map();
 let drag = null;
@@ -123,8 +124,16 @@ $('c0').addEventListener('pointerdown', (e) => {
   };
 });
 $('c0').addEventListener('pointermove', (e) => {
-  if (!ptr.has(e.pointerId) || !drag) return;
   const [x, y] = xy(e);
+  if (!drag && e.pointerType === 'mouse' && app.mode === 'build') {
+    const f = app.selected !== null && pick(x, y) === app.selected ? faceUnder(x, y) : null;
+    if (!same(f, app.hover)) {
+      app.hover = f;
+      redraw();
+    }
+    return;
+  }
+  if (!ptr.has(e.pointerId) || !drag) return;
   ptr.set(e.pointerId, [x, y]);
   if (drag.k === 'pinch') {
     if (ptr.size < 2) return;
@@ -141,6 +150,7 @@ $('c0').addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
   if (!drag.moved) {
     drag.moved = true;
+    app.hover = null;
     if (drag.k !== 'orbit') mark();
     if (drag.k === 'bend') {
       // pulling the line puts a new point there
@@ -196,8 +206,15 @@ $('c0').addEventListener('pointermove', (e) => {
   const g = [snap(f[0]), snap(f[1])];
   if (drag.k === 'part') {
     const p = part();
-    p.x = snap(drag.p[0] + f[0] - drag.f[0]);
-    p.y = snap(drag.p[1] + f[1] - drag.f[1]);
+    if (p.join) {
+      // it stays on the wall it is joined to
+      const a = p.rot * RAD;
+      drag.at = drag.at || [p.x - (Math.cos(a) * p.l) / 2, p.y - (Math.sin(a) * p.l) / 2];
+      slide(app.scene.parts, p, drag.at[0] + f[0] - drag.f[0], drag.at[1] + f[1] - drag.f[1]);
+    } else {
+      p.x = snap(drag.p[0] + f[0] - drag.f[0]);
+      p.y = snap(drag.p[1] + f[1] - drag.f[1]);
+    }
     rebuild();
   } else if (drag.k === 'aim') {
     app.scene.rot = Math.round((Math.atan2(f[1] - app.scene.src[1], f[0] - app.scene.src[0]) / RAD + 360) % 360);
@@ -235,8 +252,8 @@ const up = (e) => {
       face = k === 'end' ? (e > 0 ? 'far' : 'near') : k;
     if (!drag.moved && ['far', 'near', 'left', 'right', 'dia'].includes(face)) {
       // tapped: the next part goes here. Tap again to let go
-      const f = app.face;
-      app.face = f && f.id === app.selected && f.k === face && f.turn === turn ? null : { id: app.selected, k: face, turn };
+      const f = turn === undefined ? { id: app.selected, k: face } : { id: app.selected, k: face, turn };
+      app.face = same(f, app.face) ? null : f;
     }
     drag.h = null;
     panel();
@@ -272,7 +289,11 @@ const up = (e) => {
         changed();
       }
     } else if (drag.k === 'orbit' || drag.k === 'part') {
-      app.selected = pick(x, y);
+      // the first tap selects a part, the next one a face of it
+      const id = pick(x, y),
+        f = app.mode === 'build' && id !== null && id === app.selected ? faceUnder(x, y) : null;
+      app.face = same(f, app.face) ? null : f;
+      app.selected = id;
       panel();
     }
     redraw();

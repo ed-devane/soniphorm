@@ -19,13 +19,13 @@ function setEnd(p, e, z) {
   p.z = other + d / 2;
 }
 const endXY = (p, e, gap = 0) => [p.x + e * (p.l / 2 - gap) * Math.cos(p.rot * RAD), p.y + e * (p.l / 2 - gap) * Math.sin(p.rot * RAD)];
-// raises a part by dz, and with it the ends of the tunnels and corridors that open into it
-function raise(parts, p, dz) {
+// raises a part by dz (parts that are on it follow by themselves), and with it the ends of the tunnels and corridors that open into it
+function raise(parts, p, dz, on = () => false) {
   const G = K.compile([{ ...p, doors: [] }]),
     to = clamp((p.z || 0) + dz, -DEEP, DEEP),
     d = to - (p.z || 0);
   for (const q of parts) {
-    if (q === p || !slopes(q)) continue;
+    if (q === p || !slopes(q) || on(q)) continue;
     const joined = [-1, 1].filter((e) => [0.3, q.h / 2, q.h - 0.3].some((h) => K.inside(G, ...endXY(q, e, 0.02), endZ(q, e) + h) >= 0));
     if (joined.length === 2) q.z = (q.z || 0) + d;
     else if (joined.length) setEnd(q, joined[0], endZ(q, joined[0]) + d);
