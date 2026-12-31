@@ -70,6 +70,33 @@ function moved() {
   nowBox();
   if (o !== nowId) panel();
 }
+// The space bar plays and stops, whatever was clicked last. Someone moving about with Tab keeps it for pressing buttons
+let tabbing = false;
+addEventListener('pointerdown', () => (tabbing = false), true);
+const playKey = (e) => {
+  if (e.key === 'Tab') tabbing = true;
+  if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const t = e.target;
+  if (t.matches?.('input:not([type=range]):not([type=checkbox]), textarea, audio')) return false;
+  if (tabbing && t.matches?.('button, select, input[type=checkbox], a')) return false;
+  e.preventDefault(); // no scrolling, and no second press of the button clicked last
+  return !e.repeat;
+};
+addEventListener('keyup', playKey, true);
+addEventListener(
+  'keydown',
+  (e) => {
+    if (!playKey(e)) return;
+    if (app.mode === 'build') $('listen').click();
+    else if (app.mode === 'walk') $('go').click();
+    else if (!$('rOut').hidden) {
+      // Render: the finished sound, or whichever of the two is playing
+      const on = [$('aA'), $('aB')].find((a) => !a.paused);
+      on ? on.pause() : $('aB').play();
+    }
+  },
+  true,
+);
 let last = 0,
   lastA = 0,
   lastC = 0;
