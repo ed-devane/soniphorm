@@ -393,10 +393,9 @@ const hpx = (c, h) => {
     r = h.arrow ? 36 : h.ax[2] ? 30 : 20;
   return [q[0] + ((e[0] - q[0]) / n) * r, q[1] + ((e[1] - q[1]) / n) * r];
 }; // on short stems, so the part itself stays free to grab
-// the face of the selected part under the pointer
-function faceUnder(x, y) {
-  const p = part(),
-    c = cam(),
+// the face of a part under the pointer
+function faceUnder(x, y, p = part()) {
+  const c = cam(),
     f = floor(x, y, 0),
     v = [c.ce * c.ca, c.ce * c.sa, c.se];
   return p ? faceAlong(p, [f[0] + v[0] * 400, f[1] + v[1] * 400, v[2] * 400], v.map((q) => -q)) : null;
@@ -652,13 +651,15 @@ function draw() {
   g.globalAlpha = 1;
   if (app.mode === 'build' && part())
     [app.face, sameFace(app.face, app.hover) ? null : app.hover].forEach((f, i) => {
-      if (!f || f.id !== app.selected) return;
-      const q = new Path2D();
-      facePoints(part(), f).forEach((v, k) => (k ? q.lineTo(...proj(c, ...v)) : q.moveTo(...proj(c, ...v))));
+      const p = f && app.scene.parts.find((r) => r.id === f.id);
+      if (!p || (!i && p !== part())) return;
+      const q = new Path2D(),
+        goal = i && p !== part(); // where the picked part would go
+      facePoints(p, f).forEach((v, k) => (k ? q.lineTo(...proj(c, ...v)) : q.moveTo(...proj(c, ...v))));
       q.closePath();
-      g.fillStyle = i ? 'rgba(79,70,229,.09)' : 'rgba(79,70,229,.3)';
+      g.fillStyle = goal ? 'rgba(217,119,6,.28)' : i ? 'rgba(79,70,229,.09)' : 'rgba(79,70,229,.3)';
       g.fill(q);
-      if (!i) st(g, q, '#4f46e5', 3);
+      if (!i || goal) st(g, q, goal ? '#d97706' : '#4f46e5', 3);
     });
   st(g, P[0][0], '#111', 0.9);
   st(g, P[0][1], '#4f46e5', 1.5);

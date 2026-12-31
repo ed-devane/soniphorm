@@ -1,5 +1,6 @@
 // Faces of a part, and parts joined to them. A joined part keeps join: { id: the part it is on, s: which wall, u: place along
-// it from -1 to 1, a: degrees round a round part, da: how far it is turned from straight out, dz: its floor against the floor there }
+// it from -1 to 1, a: degrees round a round part, f: its own wall that goes there, t: the same for a round part, in degrees,
+// da: how far it is turned from straight out, dz: its floor against the floor there }
 import { K, RAD, NAMES } from './spaces.js';
 import { endZ } from './height.js';
 
@@ -11,25 +12,46 @@ const turned = (p, x, y) => {
     s = Math.sin(p.rot * RAD);
   return [x * c - y * s, x * s + y * c];
 };
-// where p meets the wall of its host q: the point on the wall, the way out, and how deep p must reach in to open fully
+// the wall p is joined by: its middle and the way out in p's own plan, and its width
+function ownFace(p) {
+  const j = p.join;
+  if (round(p)) {
+    const t = (j.t === undefined ? 180 : j.t) * RAD,
+      n = [Math.cos(t), Math.sin(t)];
+    return { c: n.map((v) => (v * p.l) / 2), n, w: p.l * 0.5 };
+  }
+  const S = K.sides(p)[j.f || 'near'];
+  return { c: S.c, n: S.n, w: Math.max(0.8, 2 * S.half) };
+}
+const isSide = (f) => f === 'left' || f === 'right';
+// how far a part reaches back from that wall
+const reach = (p, f) => (round(p) ? p.l : isSide(f) ? p.w : p.l);
+// the width that counts for sliding: a wide part may stick out past the end of the wall
+const grip = (q, s, w) => (round(q) ? w : Math.min(w, K.sides(q)[s].half));
+// where p meets the wall of its host q: the point on the wall, the way out, and how deep the two overlap to open fully
 function anchor(q, p) {
   const j = p.join,
-    w = round(p) ? p.l * 0.5 : p.type === 'wedge' ? Math.max(0.8, p.w2) : p.w,
+    F = ownFace(p),
+    w = grip(q, j.s, F.w),
     d = K.doorAt(q, { s: j.s, u: j.u, a: j.a, w, h: p.h });
   if (!d) return null;
   const at = turned(q, d.x, d.y),
-    n = turned(q, ...d.n);
+    n = turned(q, ...d.n),
+    base = round(p) || round(q) ? 0.8 : 0.4,
+    e = K.doorAt(p, { s: j.f || 'near', u: 0, a: j.t === undefined ? 180 : j.t, w: Math.min(d.w, F.w), h: Math.min(q.h, p.h) }),
+    most = Math.min(reach(p, j.f || 'near'), reach(q, j.s)) * 0.25;
   return {
     x: q.x + at[0],
     y: q.y + at[1],
     z: endZ(q, (2 * d.x) / q.l),
     a: Math.atan2(n[1], n[0]) / RAD,
     n,
-    deep: Math.min(p.l * 0.45, Math.max(round(p) || round(q) ? 0.8 : 0.4, d.deep + 0.1)),
+    deep: Math.min(Math.max(base, d.deep + (e ? e.deep : 0.1)), Math.max(base, most), p.l * 0.45),
   };
 }
 const norm = (d) => ((d % 360) + 360) % 360;
 const tidy = (v) => Math.round(v * 1000) / 1000;
+const outward = (F) => Math.atan2(F.n[1], F.n[0]) / RAD;
 // puts p where its join says
 function seat(parts, p) {
   const q = p.join && parts.find((r) => r.id === p.join.id),
@@ -38,23 +60,37 @@ function seat(parts, p) {
     delete p.join; // its host has gone, or the wall got too short
     return;
   }
-  const j = p.join;
-  p.rot = tidy(norm(A.a + j.da));
-  const r = p.rot * RAD,
-    out = p.l / 2 - (round(p) ? A.deep : 0),
-    x = round(p) ? A.x + A.n[0] * out : A.x - A.n[0] * A.deep + Math.cos(r) * out,
-    y = round(p) ? A.y + A.n[1] * out : A.y - A.n[1] * A.deep + Math.sin(r) * out;
-  p.x = tidy(x);
-  p.y = tidy(y);
-  p.z = tidy(A.z + j.dz + (p.rise || 0) / 2);
+  const j = p.join,
+    F = ownFace(p);
+  p.rot = tidy(norm(A.a + 180 + j.da - outward(F)));
+  const c = turned(p, ...F.c);
+  if (round(p)) {
+    const k = p.l / 2 - A.deep;
+    p.x = tidy(A.x + A.n[0] * k);
+    p.y = tidy(A.y + A.n[1] * k);
+  } else {
+    p.x = tidy(A.x - A.n[0] * A.deep - c[0]);
+    p.y = tidy(A.y - A.n[1] * A.deep - c[1]);
+  }
+  p.z = tidy(A.z + j.dz - ((p.rise || 0) * F.c[0]) / p.l);
 }
-// after p itself was turned or raised by hand: its join takes that over
+// the middle of the wall p is joined by, in the design
+function facePos(p) {
+  const c = turned(p, ...ownFace(p).c);
+  return [p.x + c[0], p.y + c[1]];
+}
+// after p itself was changed by hand: its join takes that over
 function learn(parts, p) {
   const q = parts.find((r) => r.id === p.join.id),
     A = q && anchor(q, p);
   if (!A) return;
-  p.join.da = tidy(norm(p.rot - A.a));
-  p.join.dz = tidy(endZ(p, -1) - A.z);
+  const j = p.join,
+    F = ownFace(p),
+    was = j.da;
+  j.da = tidy(norm(p.rot + outward(F) - 180 - A.a));
+  j.dz = tidy(endZ(p, (2 * F.c[0]) / p.l) - A.z);
+  // joined by its long side and made longer at one end: that end moves, not both
+  if (isSide(j.f) && !round(q) && Math.abs(norm(j.da - was + 180) - 180) < 0.01) j.u = along(q, p, ...facePos(p), true).u;
 }
 // everything that is joined goes back to its wall, hosts before the parts on them. own: the id of the part being changed
 function seatAll(parts, own) {
@@ -80,21 +116,58 @@ function isOn(parts, p, q) {
   }
   return false;
 }
-// joins new part p to face f of q
-function joinTo(parts, q, f, p) {
+// joins p to face f of q, by its own face g. A new part goes on by its start
+function joinTo(parts, q, f, p, g) {
   p.join = { id: q.id, s: f.k === 'dia' ? 'far' : f.k, u: 0, a: f.turn || 0, da: 0, dz: 0 };
+  if (g && g.k === 'dia') p.join.t = g.turn;
+  else if (g) p.join.f = g.k;
   seat(parts, p);
 }
-// slides p along the walls of its host to the place nearest x, y
-function slide(parts, p, x, y) {
-  const q = parts.find((r) => r.id === p.join.id);
-  if (!q) return;
+// moves a finished part so that its face g meets face f of q, with everything that is on it or inside it
+function link(scene, p, g, q, f) {
+  const parts = scene.parts,
+    all = parts.filter((r) => r === p || isOn(parts, r, p)),
+    G = K.compile(all.map((r) => ({ ...r, z: 0, rise: 0, doors: [] }))),
+    was = new Map(all.map((r) => [r, { ...r }])),
+    // which of the moving parts holds this point, and where in it
+    hold = (pt) => {
+      const i = K.inside(G, pt[0], pt[1], 1);
+      if (i < 0) return null;
+      const r = all[i],
+        c = Math.cos(r.rot * RAD),
+        s = Math.sin(r.rot * RAD),
+        x = pt[0] - r.x,
+        y = pt[1] - r.y;
+      return [r, x * c + y * s, -x * s + y * c];
+    },
+    pts = [scene.lis, ...scene.route].map((pt) => [pt, hold(pt)]);
+  joinTo(parts, q, f, p, g);
+  if (!p.join) {
+    Object.assign(p, was.get(p));
+    return false;
+  }
+  seatAll(parts);
+  for (const [pt, h] of pts) {
+    if (!h) continue;
+    const at = turned(h[0], h[1], h[2]);
+    pt[0] = tidy(h[0].x + at[0]);
+    pt[1] = tidy(h[0].y + at[1]);
+  }
+  scene.src = [...scene.route[0]];
+  return true;
+}
+// the place along the wall it is joined to that is nearest x, y
+function along(q, p, x, y, exact) {
   const c = Math.cos(q.rot * RAD),
     s = Math.sin(q.rot * RAD),
     X = (x - q.x) * c + (y - q.y) * s,
-    Y = -(x - q.x) * s + (y - q.y) * c,
-    spot = K.nearWall(q, X, Y, round(p) ? p.l * 0.5 : p.type === 'wedge' ? p.w2 : p.w);
-  Object.assign(p.join, spot);
+    Y = -(x - q.x) * s + (y - q.y) * c;
+  return K.nearWall(q, X, Y, round(q) ? 0 : grip(q, p.join.s, ownFace(p).w), p.join.s, exact);
+}
+function slide(parts, p, x, y) {
+  const q = parts.find((r) => r.id === p.join.id);
+  if (!q) return;
+  Object.assign(p.join, along(q, p, x, y));
   seat(parts, p);
 }
 // the face of p that a straight line of sight meets: the wall in front, or through the ceiling the wall behind
@@ -170,4 +243,4 @@ function facePoints(p, f) {
   });
 }
 const same = (a, b) => (!a && !b) || (!!a && !!b && a.id === b.id && a.k === b.k && a.turn === b.turn);
-export { round, faceName, seat, seatAll, isOn, joinTo, slide, faceAlong, facePoints, same };
+export { round, faceName, facePos, link, seat, seatAll, isOn, joinTo, slide, faceAlong, facePoints, same };

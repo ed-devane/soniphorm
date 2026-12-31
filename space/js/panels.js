@@ -32,7 +32,7 @@ function nextPart() {
   const p = part(),
     f = app.mode === 'build' && p && app.face && app.face.id === p.id ? app.face : null;
   $('joinTo').innerHTML = f
-    ? `The next part joins the <b>${faceName(p, f)}</b>. <button id="unface">Clear</button>`
+    ? `The next part joins the <b>${faceName(p, f)}</b>. Or tap a wall of another part, and this one moves there. <button id="unface">Clear</button>`
     : 'The next part stands on its own. To join it to another, tap a part, then tap one of its walls.';
   if (f)
     $('unface').onclick = (e) => {
@@ -282,7 +282,7 @@ function joinBox(p) {
   const q = p.join && app.scene.parts.find((r) => r.id === p.join.id);
   if (!q) return '';
   const j = p.join;
-  return `<section><h2>Joined</h2><p class="hint">To the ${faceName(q, { k: round(q) ? 'dia' : j.s })}. It follows when that moves or changes. Drag it to slide it along the walls.</p>${
+  return `<section><h2>Joined</h2><p class="hint">To the ${faceName(q, { k: round(q) ? 'dia' : j.s })}. It follows when that moves or changes. Drag it to slide it along that wall.</p>${
     round(q) ? slider('ja', 'Place round the wall', 0, 359, 1, Math.round(j.a), deg) : slider('ju', 'Place along the wall', -100, 100, 5, Math.round(j.u * 100), place)
   }<div class="two"><button id="jout">Straight out</button><button id="joff">Let go</button></div></section>`;
 }
@@ -351,7 +351,9 @@ function panel() {
         ? micBox() + fbBox() + sourceBox() + `<section>${h}</section>`
         : h + micBox() + sourceBox();
   $('tip').textContent =
-    app.mode === 'walk'
+    app.mode === 'build' && p && app.face && app.face.id === p.id && app.scene.parts.length > 1
+      ? 'Now tap a wall of another part, and this part moves there and joins it'
+      : app.mode === 'walk'
       ? app.adding
         ? 'Tap the floor to carry the route on to there'
         : 'Drag to orbit. Drag the blue line or its points to change the route'

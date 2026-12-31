@@ -80,13 +80,13 @@ const Core = (() => {
       right: { c: [0, -(w + v) / 2], n: [-ty, -tx], t: [tx, -ty], half: m / 2 },
     };
   }
-  // the place on the walls of a part nearest to X, Y (in its own plan), for something w metres wide
-  function nearWall(p, X, Y, w) {
+  // the place on the walls of a part nearest to X, Y (in its own plan), for something w metres wide. only: stay on this wall
+  function nearWall(p, X, Y, w, only, exact) {
     if (p.type === 'round' || p.type === 'dome') return { a: (Math.round(Math.atan2(Y, X) / RAD) + 360) % 360 };
     let best = Infinity,
       at = null;
     for (const [s, S] of Object.entries(sides(p))) {
-      if (S.half < 0.45) continue;
+      if (S.half < 0.45 || (only && s !== only)) continue;
       const dx = X - S.c[0],
         dy = Y - S.c[1],
         u = dx * S.t[0] + dy * S.t[1],
@@ -94,7 +94,7 @@ const Core = (() => {
       if (m < best) {
         best = m;
         const v = Math.max(-1, Math.min(1, u / Math.max(0.1, S.half - w / 2)));
-        at = { s, u: Math.abs(v) < 0.05 ? 0 : v }; // settles in the middle
+        at = { s, u: !exact && Math.abs(v) < 0.05 ? 0 : v }; // settles in the middle
       }
     }
     return at;

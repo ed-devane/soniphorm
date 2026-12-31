@@ -6,7 +6,7 @@ import { V, geo, cam, proj, floor, rebuild, redraw, here, under, faceUnder, trai
 import { remove, panel, syncRot, syncMic } from './panels.js';
 import { keepInside, standing } from './path.js';
 import { changed, aim } from './audio.js';
-import { slide, same } from './join.js';
+import { slide, same, link, isOn, facePos } from './join.js';
 
 const ptr = new Map();
 let drag = null;
@@ -126,7 +126,9 @@ $('c0').addEventListener('pointerdown', (e) => {
 $('c0').addEventListener('pointermove', (e) => {
   const [x, y] = xy(e);
   if (!drag && e.pointerType === 'mouse' && app.mode === 'build') {
-    const f = app.selected !== null && pick(x, y) === app.selected ? faceUnder(x, y) : null;
+    // a wall of the selected part, or with one picked a wall of any part it could go to
+    const id = app.selected === null ? null : pick(x, y),
+      f = id !== null && (id === app.selected || picked()) ? faceUnder(x, y, app.scene.parts.find((p) => p.id === id)) : null;
     if (!same(f, app.hover)) {
       app.hover = f;
       redraw();
@@ -208,8 +210,7 @@ $('c0').addEventListener('pointermove', (e) => {
     const p = part();
     if (p.join) {
       // it stays on the wall it is joined to
-      const a = p.rot * RAD;
-      drag.at = drag.at || [p.x - (Math.cos(a) * p.l) / 2, p.y - (Math.sin(a) * p.l) / 2];
+      drag.at = drag.at || facePos(p);
       slide(app.scene.parts, p, drag.at[0] + f[0] - drag.f[0], drag.at[1] + f[1] - drag.f[1]);
     } else {
       p.x = snap(drag.p[0] + f[0] - drag.f[0]);
@@ -244,6 +245,32 @@ $('c0').addEventListener('pointermove', (e) => {
   changed();
   redraw();
 });
+// has a wall of the selected part been picked?
+const picked = () => !!app.face && app.face.id === app.selected;
+// a wall is picked and another part was tapped: the picked wall goes to the wall that was tapped
+function joinPicked(x, y, id) {
+  const { parts } = app.scene,
+    p = part(),
+    q = parts.find((r) => r.id === id),
+    f = faceUnder(x, y, q);
+  let say = '';
+  drag = null;
+  if (q.type === 'wall') say = 'A single wall has no inside to join to';
+  else if (!f) say = 'Tap one of the walls of that part to join it there';
+  else if (isOn(parts, q, p)) say = 'That part is already joined to the one you picked, so it moves along with it';
+  else {
+    mark();
+    if (link(app.scene, p, app.face, q, f)) {
+      app.face = app.hover = null;
+      rebuild();
+      changed();
+      say = 'Joined. Drag the part to slide it along that wall';
+    } else say = 'That wall is too short to join to';
+  }
+  panel();
+  $('tip').textContent = say;
+  redraw();
+}
 const up = (e) => {
   ptr.delete(e.pointerId);
   if (drag && drag.k === 'route' && drag.moved) panel();
@@ -290,8 +317,9 @@ const up = (e) => {
       }
     } else if (drag.k === 'orbit' || drag.k === 'part') {
       // the first tap selects a part, the next one a face of it
-      const id = pick(x, y),
-        f = app.mode === 'build' && id !== null && id === app.selected ? faceUnder(x, y) : null;
+      const id = pick(x, y);
+      if (app.mode === 'build' && picked() && id !== null && id !== app.selected) return joinPicked(x, y, id);
+      const f = app.mode === 'build' && id !== null && id === app.selected ? faceUnder(x, y) : null;
       app.face = same(f, app.face) ? null : f;
       app.selected = id;
       panel();
