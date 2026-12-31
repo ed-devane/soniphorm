@@ -1,12 +1,13 @@
 // Live sound: a queue of calculations sent to workers, then cross-fades between their responses.
 import { app } from './app.js';
-import { $, K, RAD, Z, clamp } from './spaces.js';
+import { $, K, RAD, clamp } from './spaces.js';
 import { pat, rig, save, autoAim } from './state.js';
 import { geo, here } from './view.js';
 import { rlen, along, nowBox, makeProfile, drawProfile } from './route.js';
 import { synthSound } from './sounds.js';
 import { drawResp } from './graph.js';
 import { walkPath, bringIn } from './path.js';
+import { srcAt, micAt3 } from './height.js';
 import { pathTo, farGain, farTone, active } from './distance.js';
 import { rReady } from './render.js';
 
@@ -72,7 +73,7 @@ const STEP = 22.5;
 let seq = { v: 0, kind: 'build', ir: new Map(), n: 0 },
   live = new Map(),
   lastSt = null;
-const lisOf = (s, p) => (s.carry ? [p[0], p[1], Z] : [s.lis[0], s.lis[1], Z]);
+const lisOf = (s, p, G = geo) => micAt3(s, G, p);
 let deb = 0,
   waiting = false;
 // is every place on the route worked out, for the space as it is now?
@@ -108,7 +109,7 @@ let solKey = '',
   solId = 0;
 function startBuild(v) {
   const s = copy(app.scene),
-    key = JSON.stringify([s.parts, s.src, lisOf(s, s.src)]);
+    key = JSON.stringify([s.parts, srcAt(s, geo, s.src), lisOf(s, s.src)]);
   if (key !== solKey) {
     solKey = key;
     solId = app.solN++;
@@ -122,7 +123,7 @@ function startBuild(v) {
     kind: 'synth',
     sol,
     parts: s.parts,
-    src: [...s.src, Z],
+    src: srcAt(s, geo, s.src),
     lis: lisOf(s, s.src),
     o: { sr: SR(), pat: pat(s), rig: rig(s, i * STEP * RAD), az: i * STEP * RAD, budget: 9e5, maxT: 6 },
     cb: (d) => {
@@ -163,7 +164,7 @@ function startWalk(v) {
     const q = W.at(i);
     next.on = Math.max(next.on, directTo(s, q.p, q.a, geo).on);
   }
-  const key = JSON.stringify([s.parts, s.carry || s.lis, W.n, walkPath(s)]);
+  const key = JSON.stringify([s.parts, s.carry || s.lis, s.up, s.micUp, W.n, walkPath(s)]);
   if (key !== walkKey) {
     walkKey = key;
     walkIds = Array.from({ length: W.n + 1 }, () => app.solN++);
@@ -185,7 +186,7 @@ function startWalk(v) {
       sol: walkIds[i],
       w: owner.get(walkIds[i]), // the worker that already traced this place, if any
       parts: s.parts,
-      src: [...q.p, Z],
+      src: srcAt(s, geo, q.p),
       lis: lisOf(s, q.p),
       o: {
         sr: SR(),
@@ -213,11 +214,13 @@ function startWalk(v) {
 function directTo(s, p, az, G0) {
   const same = { g: 1, on: 1, m: 0, ch: [0, 1].map(() => ({ g: 1, sh: 0, top: 0, t: 0 })) };
   if (s.carry) return same;
-  const v = [s.lis[0] - p[0], s.lis[1] - p[1]],
+  const A = srcAt(s, G0, p),
+    B = micAt3(s, G0, p),
+    v = B.map((q, i) => q - A[i]),
     m = Math.hypot(...v);
   if (m < 0.3) return same;
-  const u = [v[0] / m, v[1] / m, 0],
-    h = K.hit(G0, p[0], p[1], Z, u[0], u[1], 0),
+  const u = v.map((q) => q / m),
+    h = K.hit(G0, ...A, ...u),
     open = !(h && h.t < m - 0.01),
     pt = pat(s),
     c = Math.cos(az),
@@ -226,7 +229,7 @@ function directTo(s, p, az, G0) {
     ch = K.capsules(rig(s, az)).map((k) => {
       const x = p[0] - s.lis[0] - k.ox,
         y = p[1] - s.lis[1] - k.oy,
-        r = Math.max(0.05, Math.hypot(x, y)),
+        r = Math.max(0.05, Math.hypot(x, y, v[2])),
         l = [1, 2, 4].map((b, i) => send[i] * K.hear(k, x / r, y / r, b)),
         // one band against another, in dB, with what the air takes on the way
         step = (i, j, A, B) => clamp(20 * Math.log10(Math.max(1e-4, Math.abs(l[j])) / Math.max(1e-4, Math.abs(l[i]))) - (K.AIR[B] - K.AIR[A]) * r, -36, 9);

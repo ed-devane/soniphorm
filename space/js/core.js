@@ -140,6 +140,14 @@ const Core = (() => {
       },
     };
   }
+  // the floor of a part as a plane: height z at x, y, climbing gx and gy metres a metre. p.z: height at its middle,
+  // p.rise: how much higher the far end is than the near one. Walls stay upright, so a slope is a skew, not a turn
+  function lean(p) {
+    const k = (p.rise || 0) / p.l,
+      a = p.rot * RAD;
+    return p.floor || { x: p.x, y: p.y, z: p.z || 0, gx: k * Math.cos(a), gy: k * Math.sin(a) };
+  }
+  const floorOf = (P, x, y) => P.z0 + P.gx * (x - P.x) + P.gy * (y - P.y);
   // each doorway becomes a short passage through the wall, open at its outer end. own: the part it belongs to
   const passages = (parts) =>
     parts.flatMap((p, own) =>
@@ -163,6 +171,7 @@ const Core = (() => {
           mat: p.mat,
           rough: p.rough,
           open: { far: true },
+          floor: lean(p), // the same floor as its part, carried on through the wall
         };
       }),
     );
@@ -171,6 +180,7 @@ const Core = (() => {
     let base = 0;
     [...parts, ...passages(parts)].forEach((p, i) => {
       const a = p.rot * RAD,
+        fl = lean(p),
         m = MATS[p.mat],
         open = p.open || {};
       const o = {
@@ -178,6 +188,9 @@ const Core = (() => {
         i,
         x: p.x,
         y: p.y,
+        z0: fl.z + fl.gx * (p.x - fl.x) + fl.gy * (p.y - fl.y),
+        gx: fl.gx,
+        gy: fl.gy,
         c: Math.cos(a),
         s: Math.sin(a),
         cells: cells(p),
@@ -207,7 +220,7 @@ const Core = (() => {
     return S;
   }
   const QN = { t0: 0, t1: 0 };
-  function gather(S, ox, oy, oz, dx, dy, dz) {
+  function gather(S, ox, oy, wz, dx, dy, dw) {
     // fills interval lists, returns count
     let n = 0;
     const { ti, to, fi, fo, pi, ci } = S;
@@ -222,7 +235,9 @@ const Core = (() => {
       const x = ex * P.c + ey * P.s,
         y = -ex * P.s + ey * P.c,
         u = dx * P.c + dy * P.s,
-        v = -dx * P.s + dy * P.c;
+        v = -dx * P.s + dy * P.c,
+        oz = wz - P.z0 - P.gx * ex - P.gy * ey, // heights above this part's own floor
+        dz = dw - P.gx * dx - P.gy * dy;
       for (let k = 0; k < P.cells.length; k++) {
         const c = P.cells[k],
           b = c.b;
@@ -434,7 +449,7 @@ const Core = (() => {
         const t = -y / v;
         if (t < 1e-7 || t >= T) continue;
         const x = ex * P.c + ey * P.s + t * (dx * P.c + dy * P.s),
-          z = oz + t * dz;
+          z = oz + t * dz - P.z0;
         if (x < -P.l || x > P.l || z < 0 || z > P.h) continue;
         T = t;
         wall = P;
@@ -464,7 +479,7 @@ const Core = (() => {
           ey = oy + T * dy - P.y;
         a = (ex * P.c + ey * P.s - q[0]) * q[3] * q[3];
         b = (-ex * P.s + ey * P.c - q[1]) * q[4] * q[4];
-        z = (oz + T * dz - q[2]) * q[5] * q[5];
+        z = (oz + T * dz - floorOf(P, ox + T * dx, oy + T * dy) - q[2]) * q[5] * q[5];
         const m = Math.hypot(a, b, z) || 1;
         a /= m;
         b /= m;
@@ -475,9 +490,15 @@ const Core = (() => {
         b = g[1];
         z = g[2];
       }
-      h.nx = a * P.c - b * P.s;
-      h.ny = a * P.s + b * P.c;
+      h.nx = a * P.c - b * P.s - z * P.gx;
+      h.ny = a * P.s + b * P.c - z * P.gy;
       h.nz = z;
+      if (P.gx || P.gy) {
+        const m = Math.hypot(h.nx, h.ny, z);
+        h.nx /= m;
+        h.ny /= m;
+        h.nz /= m;
+      }
       h.part = P;
       h.face = face;
       h.curved = face === 6;
@@ -491,14 +512,15 @@ const Core = (() => {
     }
     return h;
   }
-  function inside(S, x, y, z, skip, doors) {
+  function inside(S, x, y, wz, skip, doors) {
     // which part holds this point. skip: leave this part out; doors: but not its doorways
     for (const P of S.P) {
       if (P.wall || (P.own === skip && !(doors && P.door))) continue;
       const ex = x - P.x,
         ey = y - P.y,
         X = ex * P.c + ey * P.s,
-        Y = -ex * P.s + ey * P.c;
+        Y = -ex * P.s + ey * P.c,
+        z = wz - floorOf(P, x, y);
       for (const c of P.cells) {
         const b = c.b,
           q = c.q;
@@ -509,6 +531,53 @@ const Core = (() => {
       }
     }
     return -1;
+  }
+  // floor and ceiling at x, y: of the lowest space there, or null outside
+  function span(S, x, y) {
+    const n = gather(S, x, y, -1e4, 0, 0, 1),
+      { ti, to } = S;
+    let lo = Infinity,
+      hi;
+    for (let i = 0; i < n; i++) if (ti[i] < lo) lo = ti[i];
+    if (lo === Infinity) return null;
+    hi = lo;
+    for (let more = true; more; ) {
+      more = false;
+      for (let i = 0; i < n; i++)
+        if (ti[i] <= hi + 1e-6 && to[i] > hi + 1e-6) {
+          hi = to[i];
+          more = true;
+        }
+    }
+    return [lo - 1e4, hi - 1e4];
+  }
+  // the ground out in the open: level with the nearest part
+  function ground(S, x, y) {
+    let best = Infinity,
+      z = 0;
+    for (const P of S.P) {
+      if (P.wall && S.P.some((q) => !q.wall)) continue;
+      const ex = x - P.x,
+        ey = y - P.y,
+        rd = P.p.type === 'round' || P.p.type === 'dome',
+        w = P.p.w / 2,
+        X = ex * P.c + ey * P.s,
+        Y = -ex * P.s + ey * P.c,
+        k = rd ? Math.min(1, P.l / (Math.hypot(X, Y) || 1)) : 0,
+        a = rd ? X * k : Math.max(-P.l, Math.min(P.l, X)),
+        b = rd ? Y * k : Math.max(-w, Math.min(w, Y)),
+        d = Math.hypot(X - a, Y - b);
+      if (d < best - 1e-6) {
+        best = d;
+        z = floorOf(P, P.x + a * P.c - b * P.s, P.y + a * P.s + b * P.c);
+      }
+    }
+    return z;
+  }
+  // the height of something held up metres above the floor at x, y, kept under the ceiling
+  function ear(S, x, y, up) {
+    const s = span(S, x, y);
+    return s ? s[0] + Math.max(0.05, Math.min(up, s[1] - s[0] - 0.1)) : ground(S, x, y) + up;
   }
   function rng(a) {
     return () => {
@@ -565,8 +634,10 @@ const Core = (() => {
     });
     return o;
   }
+  // z: height above the floor. The points come back at their real height
   function edges(S, z, gap = 0.03) {
     const E = [],
+      uneven = S.P.some((P) => P.z0 || P.gx || P.gy),
       W = (P, q) => [P.x + q[0] * P.c - q[1] * P.s, P.y + q[0] * P.s + q[1] * P.c],
       O = S.P.map((P) => {
         if (P.wall) return null;
@@ -575,7 +646,7 @@ const Core = (() => {
       });
     S.P.forEach((P, i) => {
       if (P.wall) {
-        if (z < P.h) [-1, 1].forEach((e) => E.push([...W(P, [e * (P.l + gap), 0]), z]));
+        if (z < P.h) [-1, 1].forEach((e) => E.push([...W(P, [e * (P.l + gap), 0]), P.z0 + z]));
         return;
       }
       const A = O[i];
@@ -583,6 +654,7 @@ const Core = (() => {
       for (let j = i + 1; j < S.P.length; j++) {
         const B = O[j];
         if (!B || Math.hypot(S.P[j].x - P.x, S.P[j].y - P.y) > P.R + S.P[j].R) continue; // jambs: where two outlines cross
+        const first = E.length;
         for (let m = 0; m < A.length; m++)
           for (let n = 0; n < B.length; n++) {
             const a = A[m],
@@ -602,8 +674,18 @@ const Core = (() => {
               lv = Math.hypot(vx, vy),
               x = a[0] + u * ux + gap * (-uy / lu - vy / lv),
               y = a[1] + u * uy + gap * (ux / lu + vx / lv);
-            E.push([x, y, z]);
+            if (!uneven) {
+              E.push([x, y, z]);
+              continue;
+            }
+            // floors at different heights: keep to the opening they share
+            const f = [P, S.P[j]].map((q) => floorOf(q, x, y)),
+              lo = Math.max(...f),
+              hi = Math.min(f[0] + P.p.h, f[1] + S.P[j].p.h);
+            if (hi - lo > 0.1) E.push([x, y, Math.min(lo + z, hi - 0.05)]);
           }
+        const own = E.slice(first);
+        if (uneven && own.length) E.push([0, 1, 2].map((k) => own.reduce((t, q) => t + q[k], 0) / own.length)); // over a crest or under a brow
       }
       if (P.p.type !== 'round' && P.p.type !== 'dome')
         [
@@ -614,7 +696,10 @@ const Core = (() => {
           const w =
             (P.p.type === 'wedge' && e < 0 ? P.p.w2 : A === null ? 0 : Math.max(...plan(P.p, z).map((q) => q[1]))) /
             (P.p.type === 'wedge' && e < 0 ? 2 : 1);
-          [-1, 1].forEach((k) => E.push([...W(P, [e * (P.l + gap), k * (w - gap)]), z]));
+          [-1, 1].forEach((k) => {
+            const q = W(P, [e * (P.l + gap), k * (w - gap)]);
+            E.push([...q, floorOf(P, ...q) + z]);
+          });
         }); // mouths open to the air
     });
     return E;
@@ -636,7 +721,7 @@ const Core = (() => {
   function around(S, src, lis) {
     // [] when the mic is in plain view
     if (clearLine(S, src, lis)) return [];
-    const N = [src, lis, ...edges(S, Math.min(src[2], lis[2]))];
+    const N = [src, lis, ...edges(S, Math.min(...[src, lis].map((q) => q[2] - (span(S, q[0], q[1]) || [ground(S, q[0], q[1])])[0])))];
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     S.P.forEach((P) => {
       if (!P.wall) return;
@@ -647,7 +732,7 @@ const Core = (() => {
       if (a * b >= 0) return;
       const u = Math.abs(a) / (Math.abs(a) + Math.abs(b)),
         x = Math.max(-P.l, Math.min(P.l, g(src) + u * (g(lis) - g(src))));
-      N.push([P.x + x * P.c, P.y + x * P.s, P.h + 0.03]);
+      N.push([P.x + x * P.c, P.y + x * P.s, P.z0 + P.h + 0.03]);
     }); // over the top
     const n = N.length,
       see = new Map(),
@@ -1547,6 +1632,10 @@ const Core = (() => {
     hit,
     gather,
     inside,
+    lean,
+    floorOf,
+    span,
+    ear,
     edges,
     around,
     bendLoss,

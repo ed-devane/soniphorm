@@ -1,5 +1,6 @@
 // The way actually walked: through the points of the route in order, bending round corners by itself to stay inside the walls.
 import { K, RAD, Z } from './spaces.js';
+import { levelled } from './height.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function clear(geo, a, b) {
@@ -37,7 +38,7 @@ function shortest(geo, a, b, corners) {
   return out;
 }
 function space(parts) {
-  const geo = K.compile(parts),
+  const geo = K.compile(levelled(parts)),
     at = (gap) => K.edges(geo, Z, gap).filter((p) => gap < 0.1 || parts.some((q) => q.type === 'wall') || roomy(geo, p));
   let wide, tight;
   return {

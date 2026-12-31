@@ -1,13 +1,14 @@
 // Distance from the source to the mic, and the extra dulling and quietening that comes with it.
 // The room calculation already holds the true-to-life losses. This adds to them, because real air does little over a few metres.
-import { K, Z, clamp } from './spaces.js';
+import { K, clamp } from './spaces.js';
+import { srcAt, micAt3 } from './height.js';
 
 // metres the sound travels to the mic, round corners if it has to
 function pathTo(s, p, geo) {
   if (s.carry) return 0;
-  const a = [p[0], p[1], Z],
-    b = [s.lis[0], s.lis[1], Z],
-    d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const a = srcAt(s, geo, p),
+    b = micAt3(s, geo, p),
+    d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   if (d < 0.3) return d;
   const bent = K.around(geo, a, b); // empty when the mic is in plain view
   return bent.length ? bent[0].len : d;

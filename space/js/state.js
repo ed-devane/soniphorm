@@ -46,6 +46,8 @@ const fresh = (id) => {
     auto: true, // the mic aims itself across the walk
     tail: -9, // dB: level of the late echoes when the source is close to the mic
     mic: 'omni',
+    up: 1.4, // metres the source is above the floor
+    micUp: 1.4,
     dist: 50, // extra loss with distance: 0 is true to life
     level: 0,
     direct: 0,

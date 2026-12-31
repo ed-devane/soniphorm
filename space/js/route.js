@@ -1,7 +1,7 @@
 // The walked route and the walls around it.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, NAMES } from './spaces.js';
-import { geo } from './view.js';
+import { plane } from './view.js';
 import { walkPath } from './path.js';
 
 const rlen = (R = walkPath(app.scene)) => R.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]) : 0), 0);
@@ -26,13 +26,13 @@ function along(d, s = app.scene) {
 }
 const partAt = () => {
   const p = pt(app.distance, walkPath(app.scene)),
-    i = K.inside(geo, p[0], p[1], Z);
+    i = K.inside(plane, p[0], p[1], Z);
   return i < 0 ? null : app.scene.parts[i];
 };
 const around = (p) => {
   const r = [];
   for (let i = 0; i < 40; i++) {
-    const h = K.hit(geo, p[0], p[1], Z, Math.cos((i * Math.PI) / 20 + 0.01), Math.sin((i * Math.PI) / 20 + 0.01), 0);
+    const h = K.hit(plane, p[0], p[1], Z, Math.cos((i * Math.PI) / 20 + 0.01), Math.sin((i * Math.PI) / 20 + 0.01), 0);
     if (h) r.push(h.t);
   }
   return r;

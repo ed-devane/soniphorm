@@ -1,6 +1,7 @@
 // Send a sound through the space and save the result.
 import { app } from './app.js';
-import { $, K, RAD, Z, clamp, PRE, card } from './spaces.js';
+import { $, K, RAD, clamp, PRE, card } from './spaces.js';
+import { srcAt } from './height.js';
 import { fresh, pat, rig } from './state.js';
 import { slider, bind, mps } from './controls.js';
 import { rlen, along, pt } from './route.js';
@@ -210,7 +211,8 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
     stopsN = Array.from({ length: W.n + 1 }, (_, i) => ({ t: (i / W.n) * arrive, ...W.at(i) }));
   }
   let done = 0;
-  const base = { parts: s.parts },
+  const geoR = K.compile(s.parts),
+    base = { parts: s.parts },
     res = [],
     tick2 = (n, f0, f1) => {
       done++;
@@ -225,8 +227,8 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
           ...base,
           kind: 'solve',
           sol: app.solN++,
-          src: [...q.p, Z],
-          lis: lisOf(s, q.p),
+          src: srcAt(s, geoR, q.p),
+          lis: lisOf(s, q.p, geoR),
           o: {
             ...O,
             budget: 9e5,
@@ -250,8 +252,8 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
         w: 0,
         kind: 'synth', // the worker traces the space once, then reuses it for every angle
         sol,
-        src: [...s.src, Z],
-        lis: lisOf(s, s.src),
+        src: srcAt(s, geoR, s.src),
+        lis: lisOf(s, s.src, geoR),
         o: { ...O, budget: 4e6, maxRays: 150000, az, rig: rig(s, az) },
       });
       if (dead()) return null;
@@ -262,8 +264,7 @@ async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
     });
   }
   if (dead()) return null;
-  const geoR = K.compile(s.parts),
-    wetE = Math.max(...res.map((r) => r.st.wet)),
+  const wetE = Math.max(...res.map((r) => r.st.wet)),
     nearest = move === 'walk' ? Math.max(...stopsN.map((q) => directTo(s, q.p, q.a, geoR).on)) : directTo(s, s.src, 0, geoR).on,
     mg = micGain(s, wetE, nearest),
     g = mg * spaceGain(s),

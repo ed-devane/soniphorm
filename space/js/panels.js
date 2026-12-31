@@ -2,7 +2,8 @@
 import { app } from './app.js';
 import { $, BIG, K, RAD, clamp, snap, NAMES, mk, inside, PRE, card, PAT } from './spaces.js';
 import { norm, fresh, pat, save, mark, part } from './state.js';
-import { V, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
+import { V, geo, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
+import { slopes, endZ, setEnd, raise, angle, srcAt, micAt3 } from './height.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
 import { doorSpot } from './path.js';
@@ -10,6 +11,26 @@ import { changed, levels, aim } from './audio.js';
 import { setMode } from './modes.js';
 import { dial, dialText, dialAz } from './dial.js';
 
+// puts a new part against the end or side that was chosen, or else the first free one, on the same floor
+function join(p, n, t) {
+  const open = handles(p),
+    f = app.face && app.face.id === p.id && open.find((h) => h.k === app.face.k && h.turn === app.face.turn),
+    h = f || ['far', 'near', 'left', 'right', 'dia'].map((k) => open.find((q) => q.k === k)).find(Boolean),
+    round = (k) => k === 'dome' || k === 'round',
+    rd = round(p.type),
+    k = h ? h.k : 'far',
+    S = rd ? null : K.sides(p)[k],
+    out = S ? S.n : [Math.cos((h && h.turn ? h.turn : 0) * RAD), Math.sin((h && h.turn ? h.turn : 0) * RAD)],
+    at = S ? S.c : [(out[0] * p.l) / 2, (out[1] * p.l) / 2],
+    c = Math.cos(p.rot * RAD),
+    s = Math.sin(p.rot * RAD),
+    dir = [out[0] * c - out[1] * s, out[0] * s + out[1] * c],
+    d = n.type === 'wall' ? 0 : n.l / 2 - (rd || round(t) ? 0.8 : 0.4);
+  n.x = Math.round((p.x + at[0] * c - at[1] * s + dir[0] * d) * 100) / 100;
+  n.y = Math.round((p.y + at[0] * s + at[1] * c + dir[1] * d) * 100) / 100;
+  n.rot = norm(Math.atan2(dir[1], dir[0]) / RAD);
+  n.z = Math.round(endZ(p, (2 * at[0]) / p.l) * 100) / 100;
+}
 const starts = (eg) =>
   `<div class="cards" style="padding:6px">${Object.keys(PRE)
     .filter((k) => !!PRE[k].eg === eg)
@@ -19,7 +40,7 @@ $('pal').innerHTML = `<div id="mine"></div><h2>START FROM</h2>${starts(false)}<h
   .map((t) => `<button class="p" data-add="${t}">${NAMES[t]}</button>`)
   .join(
     '',
-  )}</div><p class="hint" style="padding:12px 6px">New parts join the far end of the one you have selected. Parts that overlap open into each other.</p><h2>EXAMPLES</h2>${starts(true)}`;
+  )}</div><p class="hint" style="padding:12px 6px">Tap an end or a side of the selected part, then add a part to join it there. Parts that overlap open into each other.</p><h2>EXAMPLES</h2>${starts(true)}`;
 $('pal').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -40,11 +61,7 @@ $('pal').onclick = (e) => {
       p = part(),
       n = mk(t);
     if (p && p.type !== 'wall') {
-      const a = p.rot * RAD,
-        d = p.l / 2 + n.l / 2 - (t === 'dome' || t === 'round' || p.type === 'dome' || p.type === 'round' ? 0.8 : 0.4);
-      n.x = snap(p.x + Math.cos(a) * d);
-      n.y = snap(p.y + Math.sin(a) * d);
-      n.rot = p.rot;
+      join(p, n, t);
       n.mat = p.mat;
       n.rough = p.rough;
     } else if (app.scene.parts.length) {
@@ -59,6 +76,7 @@ $('pal').onclick = (e) => {
     }
     app.scene.parts.push(n);
     app.selected = n.id;
+    app.face = null;
     rebuild();
     fit();
   }
@@ -126,8 +144,9 @@ const gapT = (v) => (v / 100).toFixed(1) + ' m';
 function micBox() {
   const s = app.scene,
     p = here().p,
-    d = Math.hypot(app.scene.lis[0] - p[0], app.scene.lis[1] - p[1]);
-  return `<section><h2>Mic</h2><div class="two"><button id="still" aria-pressed="${!app.scene.carry}">On its own</button><button id="carry" aria-pressed="${app.scene.carry}">With the source</button></div><p class="hint">${app.scene.carry ? 'The mic moves with the source, as when you carry the amp. Drag it away to place it on its own.' : `${d.toFixed(1)} m from the source. Drag the green mic anywhere. Drop it on the source to join them.`}</p><h3>Stereo setup</h3><div class="two" role="group" aria-label="Stereo setup">${Object.keys(K.PAIRS)
+    A = srcAt(s, geo, p),
+    d = Math.hypot(...micAt3(s, geo, p).map((v, i) => v - A[i]));
+  return `<section><h2>Mic</h2><div class="two"><button id="still" aria-pressed="${!app.scene.carry}">On its own</button><button id="carry" aria-pressed="${app.scene.carry}">With the source</button></div><p class="hint">${app.scene.carry ? 'The mic moves with the source, as when you carry the amp. Drag it away to place it on its own.' : `${d.toFixed(1)} m from the source. Drag the green mic anywhere. Drop it on the source to join them.`}</p>${s.carry ? '' : heightBox('micUp', s.lis)}<h3>Stereo setup</h3><div class="two" role="group" aria-label="Stereo setup">${Object.keys(K.PAIRS)
     .map((k) => `<button data-pair="${k}" aria-pressed="${k === s.pair}">${K.PAIRS[k].n}</button>`)
     .join('')}</div><p class="hint">${K.PAIRS[s.pair].eg}</p><div id="dial" class="dial" role="slider" tabindex="0" aria-label="Mic direction" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${s.maz}">${dial()}</div><p class="hint" id="dialT" style="text-align:center">${dialText()}</p>${s.carry ? '<button id="dialTo">Point the same way as the source</button>' : `<div class="two"><button id="dialAuto" aria-pressed="${s.auto}">Across the walk</button><button id="dialTo">At the source</button></div>`}${s.pair === 'xy' || s.pair === 'ab' ? slider('pang', 'Angle between them', 0, 180, 5, s.ang, deg) : ''}${s.pair === 'ab' ? slider('gap', 'Distance apart', 20, 300, 10, Math.round(s.gap * 100), gapT) : ''}${
     s.pair === 'ears'
@@ -137,13 +156,21 @@ function micBox() {
           .join('')}</div><p class="hint">${s.mic === 'omni' && s.pair === 'xy' ? 'Two of these at one point hear the same, so this is mono.' : K.MICS[s.mic].eg}</p>`
   }${app.scene.carry ? '' : slider('dist', 'Distance effect', 0, 100, 5, app.scene.dist, distT) + '<p class="hint">How much quieter and duller the source gets as it moves away from the mic.</p>'}</section>`;
 }
+const levelT = (v) => (v ? (v > 0 ? '+' : '') + m1(v) : 'Ground');
+const climbT = (p) => (v) => (v ? `${m1(Math.abs(v))} ${v > 0 ? 'up' : 'down'}, ${angle(p)}°` : 'Level');
+// a slider for how high the source (up) or the mic (micUp) is held, as far as the ceiling there
+function heightBox(k, at) {
+  const v = K.span(geo, at[0], at[1]),
+    top = v ? Math.max(0.5, Math.floor((v[1] - v[0] - 0.1) * 10) / 10) : 20;
+  return slider(k, 'Height above the floor', 0.2, top, 0.1, Math.min(app.scene[k], top), m1);
+}
 const fbT = (v) => (v <= -21 ? 'Off' : (v > 0 ? '+' : '') + v + ' dB');
 function fbBox() {
   return `<section><h2>Feedback</h2>${slider('fb', 'Loop gain', -21, 12, 1, app.scene.fb, fbT)}<p class="hint">Sends the mic back out through the source. Around 0 dB the space starts to sing at its own pitches. Turn your volume down first.</p></section>`;
 }
 function sourceBox() {
   const aims = app.scene.source !== 'omni' || app.scene.carry; // is there a direction to set?
-  return `<section><h2>Sound source</h2><h3>Projection</h3><div class="two" role="group" aria-label="Projection">${Object.keys(K.SOURCES)
+  return `<section><h2>Sound source</h2>${heightBox('up', here().p)}<h3>Projection</h3><div class="two" role="group" aria-label="Projection">${Object.keys(K.SOURCES)
     .map((k) => `<button data-src="${k}" aria-pressed="${k === app.scene.source}">${K.SOURCES[k].n}</button>`)
     .join(
       '',
@@ -257,6 +284,11 @@ function panel() {
     if (p.type === 'room' || p.type === 'corridor')
       h += slider('r', 'Round edges', 0, +(Math.min(p.l, p.w) / 2).toFixed(1), 0.1, p.r, m1);
     if (p.type !== 'dome' && p.type !== 'round') h += slider('ang', 'Rotate', 0, 359, 1, ((p.rot % 360) + 360) % 360, deg);
+    h += slider('lev', 'Level of the floor', -30, 30, 0.25, p.z || 0, levelT);
+    if (slopes(p)) {
+      const most = Math.min(60, p.l);
+      h += slider('climb', 'Climb to the far end', -most, most, 0.25, p.rise || 0, climbT(p));
+    }
     if (p.type !== 'wall' && p.type !== 'dome')
       h += `<div><h3>Open to the air</h3><div class="row" style="gap:0 14px">${(p.type === 'round' ? (p.cap > 0.05 ? [] : [['top', 'Ceiling']]) : [['near', 'Start'], ['far', 'Far end'], ...(p.type === 'tunnel' ? [] : [['top', 'Ceiling']])]).map(([k, n]) => `<label class="chk"><input type="checkbox" data-open="${k}" ${p.open[k] ? 'checked' : ''}>${n}</label>`).join('')}</div></div>`;
     h += `</section>${p.type === 'wall' ? '' : doorBox(p)}<section>${surface(p)}</section>`;
@@ -274,7 +306,9 @@ function panel() {
         ? 'Tap the floor to carry the route on to there'
         : 'Drag to orbit. Drag the blue line or its points to change the route'
       : p
-        ? 'Pull a square to stretch, the circle to turn. Drag the part itself to move it'
+        ? slopes(p)
+          ? 'Pull an arrow to stretch or climb, or the dot to swing the end. Hold Shift for up and down'
+          : 'Pull a square to stretch, an arrow to raise or lower. Tap an end or side to add the next part there'
         : app.scene.parts.length
           ? 'Drag the source and the mic to place them. Drag elsewhere to orbit'
           : 'Empty. Pick a shape or add a part to begin';
@@ -307,6 +341,24 @@ function panel() {
       ['r', m1],
     ].forEach(([k, f]) => bind(k, f, set(k)));
     bind('ang', deg, set('rot'));
+    bind('lev', levelT, (v) => {
+      mark(p.id + 'lev');
+      raise(app.scene.parts, p, v - (p.z || 0));
+      rebuild();
+      changed();
+      redraw();
+    });
+    bind('climb', climbT(p), (v) => {
+      // a joined end stays where it is
+      mark(p.id + 'climb');
+      const free = handles(p).map((q) => q.k),
+        e = free.includes('near') && !free.includes('far') ? -1 : 1;
+      setEnd(p, e, endZ(p, -e) + e * v);
+      $('climb-t').textContent = climbT(p)(p.rise);
+      rebuild();
+      changed();
+      redraw();
+    });
     bind(
       'rough',
       pc,
@@ -356,6 +408,13 @@ function panel() {
       $('del').onclick = remove;
     }
   }
+  for (const k of ['up', 'micUp'])
+    bind(k, m1, (v) => {
+      mark(k);
+      app.scene[k] = v;
+      changed();
+      redraw();
+    });
   bind('rot', deg, (v) => {
     mark('rot');
     app.scene.rot = v;

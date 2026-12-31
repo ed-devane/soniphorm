@@ -1,10 +1,10 @@
 // Pointer, touch and keyboard on the drawing: select, move, stretch, orbit, zoom.
 import { app } from './app.js';
-import { $, K, RAD, Z, clamp, snap } from './spaces.js';
+import { $, K, RAD, clamp, snap } from './spaces.js';
 import { startAtSource, norm, pat, mark, part } from './state.js';
-import { V, geo, cam, proj, floor, rebuild, redraw, here, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
+import { V, geo, cam, proj, floor, rebuild, redraw, here, under, trail, srcZ, micZ, level, lift, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, panel, syncRot, syncMic } from './panels.js';
-import { walk, keepInside, standing } from './path.js';
+import { keepInside, standing } from './path.js';
 import { changed, aim } from './audio.js';
 
 const ptr = new Map();
@@ -33,7 +33,7 @@ function pick(x, y) {
       t = -ey / d;
     if (!(t > 0 && t < b)) return;
     const X = (o[0] - P.x) * P.c + (o[1] - P.y) * P.s - t * (v[0] * P.c + v[1] * P.s),
-      z = o[2] - t * v[2];
+      z = o[2] - t * v[2] - P.z0;
     if (Math.abs(X) < P.l && z > 0 && z < P.h) {
       b = t;
       id = P.p.id;
@@ -43,19 +43,19 @@ function pick(x, y) {
 }
 // which stretch of the route is under the pointer? -1 when none
 function onRoute(c, x, y, r) {
-  const { pts, legs } = walk(app.scene);
+  const pts = trail(app.scene);
   let best = r,
     leg = -1;
   for (let i = 1; i < pts.length; i++) {
-    const a = proj(c, pts[i - 1][0], pts[i - 1][1], Z),
-      b = proj(c, pts[i][0], pts[i][1], Z),
+    const a = proj(c, ...pts[i - 1].q),
+      b = proj(c, ...pts[i].q),
       ux = b[0] - a[0],
       uy = b[1] - a[1],
       t = clamp(((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1), 0, 1),
       d = Math.hypot(a[0] + t * ux - x, a[1] + t * uy - y);
     if (d < best) {
       best = d;
-      leg = legs[i - 1];
+      leg = pts[i].leg;
     }
   }
   return leg;
@@ -74,7 +74,7 @@ $('c0').addEventListener('pointerdown', (e) => {
   }
   const c = cam(),
     near = (p, r = 20) => {
-      const q = proj(c, p[0], p[1], Z);
+      const q = proj(c, p[0], p[1], srcZ(p));
       return Math.hypot(q[0] - x, q[1] - y) < r;
     },
     H = here(),
@@ -86,7 +86,7 @@ $('c0').addEventListener('pointerdown', (e) => {
     i = -1;
   const mp = micAt(c),
     mt = micTip(c),
-    ms = proj(c, H.p[0], H.p[1], Z),
+    ms = proj(c, H.p[0], H.p[1], srcZ(H.p)),
     md = Math.hypot(mt[0] - x, mt[1] - y);
   if (app.mode === 'render') k = 'orbit'; // the drawing is only for looking at here
   else if (md < 14 && md < Math.hypot(ms[0] - x, ms[1] - y) && md < Math.hypot(mp[0] - x, mp[1] - y)) k = 'maim';
@@ -100,13 +100,16 @@ $('c0').addEventListener('pointerdown', (e) => {
     k = 'pull';
     if (hd.k === 'door') app.door = hd.i;
   } else if (k === 'orbit' && app.mode === 'build' && app.selected && pick(x, y) === app.selected) k = 'part';
-  const f = floor(x, y, k === 'part' || k === 'pull' ? 0 : Z),
-    p = part();
+  const p = part(),
+    f = floor(x, y, hd ? hd.q[2] : k === 'part' ? p.z || 0 : 0);
   drag = {
     k,
     i,
     h: hd || null,
     o: hd ? { ...p } : null,
+    all: app.scene.parts.map((q) => ({ id: q.id, z: q.z, rise: q.rise })),
+    up: { src: app.scene.up, lis: app.scene.micUp },
+    z: k === 'lis' ? micZ(app.scene.lis) : k === 'route' ? srcZ(app.scene.route[i]) : srcZ(H.p),
     x,
     y,
     yaw: V.yaw,
@@ -167,13 +170,30 @@ $('c0').addEventListener('pointermove', (e) => {
     startAtSource(app.scene);
   }
   if (drag.k === 'pull') {
-    drag.say = pull(drag, x, y);
+    drag.say = pull(drag, x, y, e.shiftKey);
     rebuild();
     changed();
     return redraw();
   }
-  const f = floor(x, y, drag.k === 'part' ? 0 : Z),
-    g = [snap(f[0]), snap(f[1])];
+  const high = { src: 'up', lis: 'micUp' }[drag.k];
+  if (e.shiftKey && high && !(drag.k === 'lis' && app.scene.carry)) {
+    // Shift: up and down on the spot
+    app.scene[high] = clamp(snap(drag.up[drag.k] + lift(drag, y)), 0.25, 60);
+    changed();
+    panel();
+    return redraw();
+  }
+  if (e.shiftKey && drag.k === 'part') {
+    level(drag, lift(drag, y));
+    rebuild();
+    changed();
+    panel();
+    return redraw();
+  }
+  const held = drag.k === 'lis' ? app.scene.micUp : app.scene.up,
+    f = drag.k === 'part' ? floor(x, y, part().z || 0) : under(x, y, (X, Y) => K.ear(geo, X, Y, held), drag.z);
+  if (drag.k !== 'part') drag.z = K.ear(geo, f[0], f[1], held); // stay on this floor
+  const g = [snap(f[0]), snap(f[1])];
   if (drag.k === 'part') {
     const p = part();
     p.x = snap(drag.p[0] + f[0] - drag.f[0]);
@@ -185,7 +205,10 @@ $('c0').addEventListener('pointermove', (e) => {
     aim();
     return redraw();
   } else if (drag.k === 'maim') {
-    const b = floor(...micAt(cam()), Z);
+    const m = micAt(cam()),
+      z = app.scene.carry ? srcZ(here().p) : micZ(app.scene.lis),
+      b = floor(...m, z),
+      f = floor(x, y, z);
     app.scene.auto = false;
     app.scene.maz = norm((Math.atan2(f[1] - b[1], f[0] - b[0]) - (app.scene.carry ? here().a : 0)) / RAD);
     syncMic();
@@ -208,6 +231,13 @@ const up = (e) => {
   ptr.delete(e.pointerId);
   if (drag && drag.k === 'route' && drag.moved) panel();
   if (drag && drag.k === 'pull') {
+    const { k, turn, e } = drag.h,
+      face = k === 'end' ? (e > 0 ? 'far' : 'near') : k;
+    if (!drag.moved && ['far', 'near', 'left', 'right', 'dia'].includes(face)) {
+      // tapped: the next part goes here. Tap again to let go
+      const f = app.face;
+      app.face = f && f.id === app.selected && f.k === face && f.turn === turn ? null : { id: app.selected, k: face, turn };
+    }
     drag.h = null;
     panel();
     redraw();
@@ -225,7 +255,8 @@ const up = (e) => {
     const [x, y] = xy(e);
     if (app.mode === 'walk' && app.adding) {
       mark();
-      const f = floor(x, y, Z);
+      const R = app.scene.route,
+        f = under(x, y, (X, Y) => K.ear(geo, X, Y, app.scene.up), srcZ(R[R.length - 1]));
       app.scene.route.push(keepInside(app.scene, 1, [snap(f[0]), snap(f[1])]));
       panel();
       changed();

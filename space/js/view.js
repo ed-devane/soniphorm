@@ -1,16 +1,18 @@
 // The wireframe: turns the scene into lines, hides or blurs what is behind, draws markers and handles.
 import { app } from './app.js';
 import { BIG, $, K, RAD, Z, clamp, snap } from './spaces.js';
+import { slopes, srcAt, micAt3, levelled, tilted, endZ, setEnd, raise, angle } from './height.js';
 import { norm, pat, rig, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
-import { walkPath } from './path.js';
+import { walkPath, walk } from './path.js';
 import { along, pt as routeAt, rlen } from './route.js';
 
 const V = { yaw: -62, pitch: 46, s: 12, tx: 0, ty: 0, W: 800, H: 500 };
 // the space on screen: your design, or the one chosen in Render
 const shown = () => app.preview || app.scene;
 let geo = null,
+  plane = null, // the same with every floor level, for anything worked out in plan
   edges = [];
 const cam = () => {
   const a = V.yaw * RAD,
@@ -29,6 +31,57 @@ const floor = (sx, sy, z) => {
     q = (c.ce * z - Y) / c.se;
   return [-c.sa * X + c.ca * q + V.tx, c.ca * X + c.sa * q + V.ty];
 };
+// the place on a surface that is under the pointer. fn: its height at x, y; near: the height to stay closest to
+function under(sx, sy, fn, near) {
+  const at = floor(sx, sy, near),
+    off = (z) => fn(...floor(sx, sy, z)) - z;
+  if (Math.abs(off(near)) < 1e-3) return at;
+  let lo = near - 2,
+    hi = near + 2;
+  shown().parts.forEach((p) => {
+    lo = Math.min(lo, endZ(p, 1), endZ(p, -1)) - 0.1;
+    hi = Math.max(hi, endZ(p, 1) + p.h, endZ(p, -1) + p.h) + 0.1;
+  });
+  let best = null,
+    a = lo,
+    fa = off(lo);
+  for (let i = 1; i <= 120; i++) {
+    const b = lo + ((hi - lo) * i) / 120,
+      fb = off(b);
+    if (fa * fb <= 0) {
+      let l = a,
+        h = b,
+        fl = fa;
+      for (let k = 0; k < 16; k++) {
+        const m = (l + h) / 2,
+          fm = off(m);
+        if (fl * fm <= 0) h = m;
+        else {
+          l = m;
+          fl = fm;
+        }
+      }
+      if (best === null || Math.abs(l - near) < Math.abs(best - near)) best = l;
+    }
+    a = b;
+    fa = fb;
+  }
+  return best === null ? at : floor(sx, sy, best);
+}
+const srcZ = (p) => srcAt(shown(), geo, p)[2],
+  micZ = (p) => K.ear(geo, p[0], p[1], shown().micUp),
+  footZ = (p) => K.ear(geo, p[0], p[1], 0.05) - 0.05;
+// the walk as a line that follows the floor, with the stretch of the route each piece belongs to
+function trail(s) {
+  const { pts, legs } = walk(s),
+    out = [{ q: srcAt(s, geo, pts[0]), leg: -1 }];
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]],
+      n = tilted(s.parts) ? clamp(Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5), 1, 400) : 1;
+    for (let k = 1; k <= n; k++) out.push({ q: srcAt(s, geo, [0, 1].map((d) => a[d] + ((b[d] - a[d]) * k) / n)), leg: legs[i - 1] });
+  }
+  return out;
+}
 function outline(p) {
   // floor plan of a part, exact points on its surface
   const l = p.l / 2,
@@ -144,11 +197,12 @@ function lines(p) {
 function rebuild() {
   // world polylines, minus what lies inside a neighbour, plus doorway outlines
   geo = K.compile(shown().parts);
+  plane = K.compile(levelled(shown().parts));
   edges = [];
   shown().parts.forEach((p, i) => {
     const c = Math.cos(p.rot * RAD),
       s = Math.sin(p.rot * RAD),
-      W = (q) => [p.x + q[0] * c - q[1] * s, p.y + q[0] * s + q[1] * c, q[2]],
+      W = (q) => [p.x + q[0] * c - q[1] * s, p.y + q[0] * s + q[1] * c, q[2] + endZ(p, (2 * q[0]) / p.l)],
       out = { id: p.id, L: [] };
     lines(p).forEach((pl) => {
       let run = [],
@@ -203,6 +257,8 @@ function rebuild() {
           const w = (p.type === 'wedge' && e < 0 ? p.w2 : p.w) / 2,
             ring = [];
           if (K.inside(one, ...W([e * (p.l / 2 - 0.01), 0, 0.5])) < 0) return;
+          const tilt = Math.hypot(1, (p.rise || 0) / p.l),
+            back = [-e * c, -e * s, (-e * (p.rise || 0)) / p.l].map((v) => v / tilt); // from the end back along the slope
           const per = [[-w, 0.001]];
           if (p.type === 'tunnel') {
             const rise = Math.min(w, p.h * 0.7);
@@ -221,8 +277,8 @@ function rebuild() {
           };
           per.forEach(([y, z]) => {
             const a = W([e * (p.l / 2 - 0.005), y * 0.999, z * 0.999 + 0.0005]),
-              h = K.inside(one, ...a) >= 0 && K.hit(one, ...a, -e * c, -e * s, 0);
-            if (h && h.t < p.l) run.push([a[0] - e * c * h.t, a[1] - e * s * h.t, a[2]]);
+              h = K.inside(one, ...a) >= 0 && K.hit(one, ...a, ...back);
+            if (h && h.t < p.l * tilt) run.push(a.map((v, i) => v + back[i] * h.t));
             else flush();
           });
           flush();
@@ -248,7 +304,7 @@ function hidden(q, v) {
       const t = -ey / d;
       if (t < 0.02) continue;
       const x = (q[0] - P.x) * P.c + (q[1] - P.y) * P.s + t * (v[0] * P.c + v[1] * P.s),
-        z = q[2] + t * v[2];
+        z = q[2] + t * v[2] - P.z0;
       if (Math.abs(x) < P.l && z > 0 && z < P.h) k++;
     }
   return Math.min(2, k);
@@ -266,7 +322,7 @@ function here() {
 function handles(p) {
   const c = Math.cos(p.rot * RAD),
     s = Math.sin(p.rot * RAD),
-    W = (x, y, z) => [p.x + x * c - y * s, p.y + x * s + y * c, z],
+    W = (x, y, z) => [p.x + x * c - y * s, p.y + x * s + y * c, z + endZ(p, (2 * x) / p.l)],
     l = p.l / 2,
     w = p.w / 2,
     z = Math.min(Z, p.h / 2),
@@ -274,18 +330,24 @@ function handles(p) {
     out = [],
     me = shown().parts.indexOf(p);
   const free = (q) => K.inside(geo, q[0], q[1], q[2], me) < 0,
-    add = (k, q, ax) => {
-      if (free(q)) out.push({ k, q, ax });
+    add = (k, q, ax, turn) => {
+      if (free(q)) out.push({ k, q, ax, turn });
     };
   if (rd) {
     [0, 90, 180, 270].forEach((d) => {
       const x = Math.cos(d * RAD),
         y = Math.sin(d * RAD);
-      add('dia', W(l * x * 0.999, l * y * 0.999, p.type === 'dome' ? 0.05 : z), [x * c - y * s, x * s + y * c, 0]);
+      add('dia', W(l * x * 0.999, l * y * 0.999, p.type === 'dome' ? 0.05 : z), [x * c - y * s, x * s + y * c, 0], d);
     });
   } else {
-    add('far', W(l, 0, z), [c, s, 0]);
-    add('near', W(-l, 0, z), [-c, -s, 0]);
+    for (const [k, e] of [['far', 1], ['near', -1]]) {
+      const q = W(e * l, 0, z);
+      if (!free(q)) continue;
+      out.push({ k, q, ax: [e * c, e * s, 0], arrow: slopes(p) });
+      if (!slopes(p)) continue;
+      out.push({ k: 'end', e, q, ax: null }); // free in plan, or up and down with Shift
+      out.push({ k: 'climb', e, q: W(e * l, 0, p.h), ax: [0, 0, 1], arrow: true });
+    }
     if (p.type === 'wedge') {
       add('left', W(l, w, z), [-s, c, 0]);
       add('right', W(l, -w, z), [s, -c, 0]);
@@ -312,22 +374,28 @@ function handles(p) {
     q: W(0, 0, p.h + (p.type === 'round' ? p.cap : 0)),
     ax: [0, 0, 1],
   });
+  out.push({ k: 'level', q: W(0, 0, 0), ax: [0, 0, -1], arrow: true });
   return out;
 }
 const hpx = (c, h) => {
   const q = proj(c, ...h.q);
-  if (h.k === 'door') return q;
+  if (h.k === 'door' || h.k === 'end') return q;
   if (h.k === 'turn') {
     const p = part(),
-      o = proj(c, p.x, p.y, 0),
+      o = proj(c, p.x, p.y, p.z || 0),
       m = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1;
     return [q[0] + ((q[0] - o[0]) / m) * 20, q[1] + ((q[1] - o[1]) / m) * 20];
   }
   const e = proj(c, h.q[0] + h.ax[0], h.q[1] + h.ax[1], h.q[2] + h.ax[2]),
     n = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1,
-    r = h.ax[2] ? 30 : 20;
+    r = h.arrow ? 36 : h.ax[2] ? 30 : 20;
   return [q[0] + ((e[0] - q[0]) / n) * r, q[1] + ((e[1] - q[1]) / n) * r];
 }; // on short stems, so the part itself stays free to grab
+// the end or side chosen for the next part to join: { id, k, turn }
+const isFace = (h) => {
+  const f = app.face;
+  return !!f && f.id === app.selected && f.k === h.k && f.turn === h.turn && ['far', 'near', 'left', 'right', 'dia'].includes(h.k);
+};
 const handleAt = (c, x, y, r) => {
   const p = app.mode === 'build' && part();
   if (!p) return null;
@@ -344,14 +412,59 @@ const handleAt = (c, x, y, r) => {
   });
   return f;
 };
-function pull(d, x, y) {
+// metres up for a pointer that has moved up the screen
+const lift = (d, y) => (V.pitch > 80 ? 0 : (d.y - y) / (V.s * cam().ce));
+const signed = (v) => (v > 0 ? '+' : '') + m1(v);
+// the floor of a part, or the end of a slope, as it was when the drag began plus dz
+function level(d, dz) {
+  app.scene.parts.forEach((q) => {
+    const w = d.all.find((r) => r.id === q.id);
+    q.z = w.z || 0;
+    q.rise = w.rise || 0;
+  });
+  raise(app.scene.parts, part(), snap(dz));
+  return signed(part().z);
+}
+function climb(p, o, e, dz) {
+  p.z = o.z || 0;
+  p.rise = o.rise || 0;
+  setEnd(p, e, snap(endZ(o, e) + dz));
+  return `${signed(endZ(p, e))}, ${angle(p)}°`;
+}
+function pull(d, x, y, shift) {
   // d: drag record with the part as it was
   const p = part(),
     o = d.o,
     c = cam();
+  if (d.h.k === 'end') {
+    const e = d.h.e;
+    if (shift) {
+      Object.assign(p, { x: o.x, y: o.y, l: o.l, rot: o.rot });
+      return climb(p, o, e, lift(d, y));
+    }
+    // the other end stays put, this one follows the pointer
+    const a = o.rot * RAD,
+      px = o.x - (e * Math.cos(a) * o.l) / 2,
+      py = o.y - (e * Math.sin(a) * o.l) / 2,
+      f = floor(x, y, d.h.q[2]),
+      dx = f[0] - px,
+      dy = f[1] - py;
+    let t = Math.atan2(e * dy, e * dx) / RAD;
+    if (Math.abs(t - Math.round(t / 15) * 15) < 2) t = Math.round(t / 15) * 15; // settles on tidy angles
+    p.rot = norm(t);
+    p.l = clamp(snap(Math.hypot(dx, dy)), 1, BIG.l);
+    p.x = px + (e * Math.cos(p.rot * RAD) * p.l) / 2;
+    p.y = py + (e * Math.sin(p.rot * RAD) * p.l) / 2;
+    climb(p, o, e, 0);
+    p.r = Math.min(p.r, p.l / 2, p.w / 2);
+    return `${m1(p.l)}, ${p.rot}°`;
+  }
+  if (d.h.k === 'climb') return climb(p, o, d.h.e, lift(d, y));
+  if (d.h.k === 'level') return level(d, lift(d, y));
   if (d.h.k === 'door') {
     // the doorway goes to the nearest place on any wall
-    const f = floor(x, y, d.h.q[2]),
+    const k = d.h.q[2] - endZ(p, 2 * (((d.h.q[0] - p.x) * Math.cos(p.rot * RAD) + (d.h.q[1] - p.y) * Math.sin(p.rot * RAD)) / p.l)),
+      f = under(x, y, (X, Y) => k + endZ(p, 2 * (((X - p.x) * Math.cos(p.rot * RAD) + (Y - p.y) * Math.sin(p.rot * RAD)) / p.l)), d.h.q[2]),
       a = p.rot * RAD,
       X = (f[0] - p.x) * Math.cos(a) + (f[1] - p.y) * Math.sin(a),
       Y = -(f[0] - p.x) * Math.sin(a) + (f[1] - p.y) * Math.cos(a),
@@ -378,7 +491,7 @@ function pull(d, x, y) {
   }
   if (d.h.k === 'turn') {
     const v = d.h.pivot || [o.x, o.y],
-      f = floor(x, y, 0),
+      f = floor(x, y, p.z || 0),
       e = Math.atan2(f[1] - v[1], f[0] - v[0]) - Math.atan2(d.f[1] - v[1], d.f[0] - v[0]),
       t = Math.round(e / RAD),
       r = t * RAD,
@@ -402,7 +515,10 @@ function pull(d, x, y) {
     return p[key];
   };
   let v;
-  if (d.h.k === 'far' || d.h.k === 'near') v = grow('l', 1, BIG.l);
+  if (d.h.k === 'far' || d.h.k === 'near') {
+    v = grow('l', 1, BIG.l);
+    if (slopes(p)) climb(p, o, d.h.k === 'far' ? 1 : -1, 0);
+  }
   else if (d.h.k === 'left' || d.h.k === 'right') {
     if (p.type === 'wedge') v = p.w = clamp(snap(o.w + 2 * t), 0.8, BIG.w);
     else v = grow('w', 0.8, 50);
@@ -416,8 +532,8 @@ function pull(d, x, y) {
 }
 const micAt = (c) => {
   const p = here().p;
-  if (!shown().carry) return proj(c, shown().lis[0], shown().lis[1], Z);
-  const s = proj(c, p[0], p[1], Z);
+  if (!shown().carry) return proj(c, shown().lis[0], shown().lis[1], micZ(shown().lis));
+  const s = proj(c, p[0], p[1], srcZ(p));
   return [s[0] - 34, s[1] - 14];
 }; // carried: drawn beside the source, on a short lead
 // where the mic points, as a handle on a short stem
@@ -489,7 +605,11 @@ function draw() {
     pt = pat(shown()),
     nr = 36,
     hx = Math.cos(H.a),
-    hy = Math.sin(H.a);
+    hy = Math.sin(H.a),
+    oz = srcZ(o),
+    tilt = tilted(shown().parts),
+    on = tilt && K.inside(geo, o[0], o[1], oz),
+    G = on === false || on < 0 ? { gx: 0, gy: 0 } : geo.P[on];
   // rays go out level, and at two steeper angles so the picture shows the ceiling at work too
   const rays = [];
   for (let i = 0; i < nr; i++) rays.push([((i + 0.5) * 2 * Math.PI) / nr, 0]);
@@ -497,8 +617,16 @@ function draw() {
   for (const [turn, up] of rays) {
     const an = H.a + turn,
       R = [new Path2D(), new Path2D(), new Path2D()];
-    let p = [o[0], o[1], Z],
-      d = [Math.cos(an) * Math.cos(up), Math.sin(an) * Math.cos(up), Math.sin(up)],
+    let p = [o[0], o[1], oz],
+      d = [Math.cos(an) * Math.cos(up), Math.sin(an) * Math.cos(up), Math.sin(up)];
+    if (!up && tilt) {
+      // along the slope
+      d[2] = G.gx * d[0] + G.gy * d[1];
+      const m = Math.hypot(...d);
+      d = d.map((v) => v / m);
+    }
+    const solid = up || tilt;
+    let
       a = proj(c, ...p);
     const power = K.sendGain(pt, d, hx, hy, 2);
     for (let b = 0; b < 4; b++) {
@@ -510,9 +638,9 @@ function draw() {
         pth = R[b === 0 ? 0 : b < 2 ? 1 : 2];
       pth.moveTo(...a);
       pth.lineTo(...s);
-      if (!h || (!up && Math.abs(h.nz) > 0.7)) break;
+      if (!h || (!solid && Math.abs(h.nz) > 0.7)) break;
       // level rays stay level, so they still read as a floor plan
-      const n = up ? [h.nx, h.ny, h.nz] : [h.nx, h.ny, 0],
+      const n = solid ? [h.nx, h.ny, h.nz] : [h.nx, h.ny, 0],
         m = Math.hypot(...n) || 1,
         k = (2 * (d[0] * n[0] + d[1] * n[1] + d[2] * n[2])) / (m * m);
       d = d.map((v, i) => v - k * n[i]);
@@ -529,8 +657,8 @@ function draw() {
   st(g, P[0][1], '#4f46e5', 1.5);
   if (app.mode === 'walk' || (app.preview && app.previewWalk)) {
     const p = new Path2D();
-    walkPath(shown()).forEach((q, i) => {
-      const s = proj(c, q[0], q[1], Z);
+    trail(shown()).forEach(({ q }, i) => {
+      const s = proj(c, ...q);
       i ? p.lineTo(...s) : p.moveTo(...s);
     });
     g.globalAlpha = 0.45;
@@ -546,7 +674,7 @@ function draw() {
     g.textBaseline = 'middle';
     for (let i = 1; i < secs; i++) {
       const q = routeAt(i * v1, R),
-        s = proj(c, q[0], q[1], Z),
+        s = proj(c, q[0], q[1], srcZ(q)),
         big = i % every === 0;
       g.fillStyle = '#4f46e5';
       g.beginPath();
@@ -559,7 +687,7 @@ function draw() {
       g.fillText(i + ' s', s[0], s[1] - 14);
     }
     shown().route.forEach((q) => {
-      const s = proj(c, q[0], q[1], Z);
+      const s = proj(c, q[0], q[1], srcZ(q));
       g.beginPath();
       g.arc(...s, 6, 0, 7);
       g.fillStyle = '#fff';
@@ -569,15 +697,15 @@ function draw() {
       g.stroke();
     });
   }
-  const s = proj(c, o[0], o[1], Z),
-    f = proj(c, o[0], o[1], 0),
-    tip = proj(c, o[0] + (Math.cos(H.a) * 34) / V.s, o[1] + (Math.sin(H.a) * 34) / V.s, Z);
+  const s = proj(c, o[0], o[1], oz),
+    f = proj(c, o[0], o[1], footZ(o)),
+    tip = proj(c, o[0] + (Math.cos(H.a) * 34) / V.s, o[1] + (Math.sin(H.a) * 34) / V.s, oz);
   if (app.mode === 'build' && part())
     handles(part()).forEach((h) => {
       if (h.ax && h.ax[2] && V.pitch > 80) return;
       const q = hpx(c, h),
-        on = drag && drag.h && drag.h.k === h.k && drag.h.i === h.i;
-      g.fillStyle = on ? '#4f46e5' : '#fff';
+        on = drag && drag.h && drag.h.k === h.k && drag.h.i === h.i && drag.h.e === h.e;
+      g.fillStyle = on || isFace(h) ? '#4f46e5' : '#fff';
       g.strokeStyle = '#4f46e5';
       g.lineWidth = 2;
       const b = proj(c, ...h.q);
@@ -589,6 +717,15 @@ function draw() {
       if (h.k === 'door') {
         g.fillStyle = '#4f46e5';
         g.arc(...q, 6, 0, 7);
+      } else if (h.k === 'end') g.arc(...q, 6, 0, 7);
+      else if (h.arrow) {
+        const m = Math.hypot(q[0] - b[0], q[1] - b[1]) || 1,
+          ux = (q[0] - b[0]) / m,
+          uy = (q[1] - b[1]) / m;
+        g.moveTo(q[0] + ux * 7, q[1] + uy * 7);
+        g.lineTo(q[0] - ux * 6 - uy * 7, q[1] - uy * 6 + ux * 7);
+        g.lineTo(q[0] - ux * 6 + uy * 7, q[1] - uy * 6 - ux * 7);
+        g.closePath();
       } else if (h.k === 'turn') g.arc(...q, 7, 0, 7);
       else g.rect(q[0] - 6, q[1] - 6, 12, 12);
       g.fill();
@@ -605,7 +742,7 @@ function draw() {
       }
     });
   const m = micAt(c),
-    mf = shown().carry ? s : proj(c, shown().lis[0], shown().lis[1], 0);
+    mf = shown().carry ? s : proj(c, shown().lis[0], shown().lis[1], footZ(shown().lis));
   g.lineWidth = 1;
   g.strokeStyle = '#555';
   g.beginPath();
@@ -766,4 +903,4 @@ new ResizeObserver(() => {
   V.refit = false;
   app.full ? fitBest() : first ? fit() : redraw();
 }).observe($('view'));
-export { V, geo, cam, proj, floor, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };
+export { V, geo, plane, cam, proj, floor, under, trail, srcZ, micZ, level, lift, isFace, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };

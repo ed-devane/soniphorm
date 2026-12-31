@@ -33,6 +33,8 @@ const mk = (type, o = {}) => ({
   x: 0,
   y: 0,
   rot: 0,
+  z: 0, // height of the floor in the middle
+  rise: 0, // how much higher the far end is
   r: 0,
   cap: 0,
   w2: 1.5,
