@@ -4,11 +4,12 @@ import { $ } from './spaces.js';
 import { V, rebuild, fit, redraw, draw } from './view.js';
 import { panel, syncRot, syncMic } from './panels.js';
 import { rlen, nowId, nowBox, makeProfile, drawProfile } from './route.js';
-import { kill, changed, apply, aim, stopSound, mute } from './audio.js';
+import { kill, changed, apply, aim, stopSound, mute, hangNow } from './audio.js';
 import { cards, preview, rReady } from './render.js';
 import { position, stopWalk, check, arrived, seekTo } from './walk.js';
 
 app.walking = false;
+app.hangZ = null; // height of a hanging source while it moves
 function setMode(m) {
   if (m === app.mode) return;
   const back = app.mode === 'render';
@@ -114,6 +115,11 @@ function tick(t) {
       app.scene.rot = r;
       aim();
     }
+  }
+  const z = app.mode === 'build' ? hangNow() : null;
+  if (z !== app.hangZ) {
+    app.hangZ = z;
+    redraw();
   }
   if (app.walking) {
     app.distance = position();

@@ -13,7 +13,7 @@ const Core = (() => {
     brick: { n: 'Brick', a: [0.03, 0.03, 0.05, 0.07, 0.09], s: 0.2 },
     timber: { n: 'Timber', a: [0.15, 0.1, 0.07, 0.07, 0.08], s: 0.15 },
     stone: { n: 'Rubble', a: [0.05, 0.07, 0.1, 0.13, 0.16], s: 0.6 },
-    earth: { n: 'Earth', a: [0.15, 0.4, 0.55, 0.6, 0.65], s: 0.5 },
+    earth: { n: 'Earth', a: [0.06, 0.08, 0.11, 0.15, 0.2], s: 0.5 }, // dug and trodden hard, an estimate. Loose soil takes about half of the sound at each bounce
     carpet: { n: 'Carpet', a: [0.02, 0.14, 0.6, 0.65, 0.7], s: 0.3 },
     curtain: { n: 'Curtain', a: [0.14, 0.55, 0.7, 0.65, 0.65], s: 0.4 },
     metal: { n: 'Metal', a: [0.04, 0.02, 0.02, 0.02, 0.02], s: 0.03 },
@@ -1094,7 +1094,7 @@ const Core = (() => {
         p.a[k] /= p.E;
       }
       put(t / C, 1, E, p.e, p.l, p.a);
-      list.push({ key: p.key, i: n - 1, t: t / C, E: E * p.e[1], order: p.order });
+      list.push({ key: p.key, i: n - 1, t: t / C, E: E * p.e[1], order: p.order, n: p.n });
     }
     // sound bending round corners, when the mic is out of sight
     const bent = Math.hypot(lis[0] - src[0], lis[1] - src[1], lis[2] - src[2]) > 0.3 ? around(S, src, lis) : [];
@@ -1433,15 +1433,84 @@ const Core = (() => {
   // Echo tail: the first 50 ms after the first echo tell the ear where a sound is, the rest comes from all round and hides it.
   // Returns the level for an echo by its time; r.tail is the level of the late ones close to the mic. Further away, or round
   // a corner, they come back up: from 12 m the reverb is at its full, true level, as in a real space.
+  // 1 in plain view, falling to 0 a little way round a corner
+  const inSight = (sol) => (sol.direct.seen ? 1 : sol.bent ? Math.max(0, 1 - Math.max(0, sol.bent.loss[1] - 5) / 7) : 0);
   function fading(sol, r) {
     const way = sol.bent ? sol.bent.t * C : sol.direct.d,
-      near = Math.max(0, Math.min(1, (12 - way) / 9)),
+      // out of sight it is never close, however thin the ground in between: then the cloud of echoes is nearly all there is
+      near = inSight(sol) * Math.max(0, Math.min(1, (12 - way) / 9)),
       tail = r.tail === undefined ? 1 : Math.pow(r.tail, near);
     if (sol.first === undefined) {
       sol.first = Infinity;
       for (let i = 0; i < sol.n; i++) sol.first = Math.min(sol.first, sol.D[i * 12]);
     }
     return (t) => 1 + (tail - 1) * Math.max(0, Math.min(1, (t - sol.first - 0.05) / 0.05));
+  }
+  // Scattered echoes overlap by the thousand and blur into a cloud. But where little sound finds its way, as down a well or along
+  // several tunnels, only a few rays arrive, and each would be heard as one clean copy of the sound. So an arrival that holds a
+  // large share of the sound around that moment is spread out into the many echoes it stands for, with the same energy, from
+  // slightly different directions. Mirror reflections that several rays agree on are real single echoes and stay sharp.
+  function cloud(sol) {
+    if (sol.cloud) return sol.cloud;
+    const { D, n } = sol,
+      BIN = 0.04,
+      RATE = 6000, // echoes a second that the ear takes for a smooth blur
+      sharp = new Uint8Array(n);
+    let t0 = Infinity,
+      t1 = 0;
+    for (const p of sol.list) if (p.n === undefined || p.n >= 3) sharp[p.i] = 1;
+    for (let i = 0; i < n; i++) {
+      t0 = Math.min(t0, D[i * 12]);
+      t1 = Math.max(t1, D[i * 12]);
+    }
+    const B = new Float64Array(n ? Math.ceil(t1 / BIN) + 3 : 3),
+      energy = (i) => D[i * 12 + 2] ** 2 + D[i * 12 + 3] ** 2;
+    for (let i = 0; i < n; i++) {
+      // shared between the two nearest bins, so nothing jumps at their edges
+      const x = D[i * 12] / BIN,
+        k = x | 0,
+        e = energy(i);
+      B[k] += e * (1 - x + k);
+      B[k + 1] += e * (x - k);
+    }
+    const hidden = 1 - inSight(sol),
+      at = [],
+      of = [],
+      dx = [],
+      dy = [],
+      g = [];
+    let q = 1;
+    const rnd = () => (q = (Math.imul(q, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < n; i++) {
+      const o = i * 12,
+        t = D[o],
+        x = t / BIN,
+        k = x | 0,
+        share = energy(i) / (B[k] * (1 - x + k) + B[k + 1] * (x - k) + 1e-30),
+        wide = sharp[i] ? 0 : Math.min(share * BIN * 1.5, 0.3 * (t - t0) + 0.05 * hidden * t),
+        m = Math.max(1, Math.min(400, Math.round(wide * RATE)));
+      if (m < 2) {
+        at.push(t);
+        of.push(i);
+        dx.push(D[o + 9]);
+        dy.push(D[o + 10]);
+        g.push(1);
+        continue;
+      }
+      q = (i + 1) * 7919;
+      rnd();
+      const from = Math.max(t0, t - wide / 2);
+      for (let j = 0; j < m; j++) {
+        const a = [0, 1, 2].map((c) => D[o + 9 + c] + 1.2 * (rnd() - 0.5)),
+          l = Math.hypot(...a) || 1;
+        at.push(from + (wide * (j + rnd())) / m);
+        of.push(i);
+        dx.push(a[0] / l);
+        dy.push(a[1] / l);
+        g.push((rnd() < 0.5 ? -1 : 1) / Math.sqrt(m));
+      }
+    }
+    return (sol.cloud = { at: Float64Array.from(at), of: Uint32Array.from(of), dx: Float32Array.from(dx), dy: Float32Array.from(dy), g: Float32Array.from(g) });
   }
   // ---- contributions -> stereo impulse response. az: where the source points. rig: how the two mics are set up.
   function synth(sol, o) {
@@ -1452,6 +1521,7 @@ const Core = (() => {
       fade = fading(sol, o.rig),
       ax = Math.cos(o.az),
       ay = Math.sin(o.az),
+      P = cloud(sol),
       skip = o.skip;
     const maxN = Math.ceil((o.maxT || 6) * sr),
       PRE = 1024,
@@ -1499,13 +1569,13 @@ const Core = (() => {
     for (let b = 0; b < NB; b++) {
       re.fill(0);
       im.fill(0);
-      for (let i = 0; i < n; i++) {
+      for (let j = 0; j < P.at.length; j++) {
+        const i = P.of[j];
         if (skip && skip.has(i)) continue;
-        const g = G[i * NB + b],
-          p = i * 12,
-          fx = D[p + 9],
-          fy = D[p + 10],
-          t = D[p];
+        const g = G[i * NB + b] * P.g[j],
+          fx = P.dx[j],
+          fy = P.dy[j],
+          t = P.at[j];
         for (let ch = 0; ch < 2; ch++) {
           const c = caps[ch],
             x = (t + late(c, fx, fy)) * sr + PRE,

@@ -10,6 +10,7 @@ import { walkPath, bringIn } from './path.js';
 import { srcAt, micAt3 } from './height.js';
 import { pathTo, farGain, farTone, active } from './distance.js';
 import { rReady } from './render.js';
+import { hanging, fitted, reach, atRest, Motion, stopsOf, shares, table, lag } from './hang.js';
 
 let ac = null,
   G = null,
@@ -103,7 +104,8 @@ function start() {
     drawResp();
     return;
   }
-  app.mode === 'walk' ? startWalk(v) : app.mode === 'build' && startBuild(v);
+  if (app.mode === 'walk') startWalk(v);
+  else if (app.mode === 'build') hanging(app.scene) ? startHang(v) : startBuild(v);
 }
 let solKey = '',
   solId = 0;
@@ -148,6 +150,134 @@ function startBuild(v) {
   $('view').dataset.ready = '0';
   ord.forEach((i, k) => queue.push(job(i, k === 0)));
   pump();
+}
+// a hanging source: the space worked out at several heights
+const zsOf = (s, G0, most) => stopsOf(reach(fitted(s, G0)), most);
+// what changes with the height of the source, as rows of numbers: metres to the mic, level, tone, then gain, 2 kHz, 8 kHz and delay for each mic
+function hangTable(s, G0) {
+  const on = active(s);
+  let most = 0;
+  const T = table(reach(fitted(s, G0)), (z) => {
+    const q = { ...s, up: z },
+      d = directTo(q, s.src, s.rot * RAD, G0),
+      far = on ? pathTo(q, s.src, G0) : 0;
+    most = Math.max(most, d.on);
+    return [d.m, on ? farGain(s, far) : 1, on ? farTone(s, far) : 20000, ...d.ch.flatMap((c) => [c.g, c.sh, c.top, c.t])];
+  });
+  const m = T.rows.map((r) => r[0]);
+  return { ...T, on: most, span: [Math.min(...m), Math.max(...m)] };
+}
+let hangKey = '',
+  hangIds = [];
+function startHang(v) {
+  const s = copy(app.scene),
+    zs = zsOf(s, geo, small ? 5 : 9),
+    lis = lisOf(s, s.src),
+    key = JSON.stringify([s.parts, s.src, lis, zs]),
+    next = { v, kind: 'hang', ir: new Map(), n: zs.length, zs, wet: 0, tab: hangTable(s, geo) },
+    HEAD = 0.14;
+  next.on = next.tab.on;
+  if (key !== hangKey) {
+    hangKey = key;
+    hangIds = zs.map(() => app.solN++);
+  }
+  const rest = atRest(s, geo).up,
+    mid = zs.reduce((a, z, i) => (Math.abs(z - rest) < Math.abs(zs[a] - rest) ? i : a), 0);
+  next.mid = mid;
+  $('view').dataset.ready = '0';
+  zs.map((_, i) => i)
+    .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))
+    .forEach((i) =>
+      queue.push({
+        tag: 'live',
+        kind: 'synth',
+        sol: hangIds[i],
+        w: owner.get(hangIds[i]),
+        parts: s.parts,
+        src: srcAt({ ...s, up: zs[i] }, geo, s.src),
+        lis,
+        o: { sr: SR(), pat: pat(s), rig: rig(s, s.rot * RAD), az: s.rot * RAD, budget: 5e5, maxT: 4 },
+        cb: (d) => {
+          if (d.err) return;
+          d.wet = d.st.wet;
+          next.wet = Math.max(next.wet, d.wet);
+          next.ir.set(i, d);
+          if (i === mid) {
+            const both = d.L.map((q, k) => Math.abs(q) + Math.abs(d.R[k])),
+              most = both.reduce((q, w) => Math.max(q, w), 0);
+            next.cut = both.findIndex((q) => q >= most * 0.02) + Math.round(HEAD * d.sr);
+            lastSt = d.st;
+            drawResp();
+          }
+          if (!next.ir.has(mid)) return; // the tail comes from this one
+          seq = next;
+          apply();
+          $('view').dataset.ready = next.ir.size + '/' + next.n;
+        },
+      }),
+    );
+  pump();
+}
+// the movement itself, laid down a fifth of a second ahead of what is heard
+const FINE = 0.005;
+let motion = null,
+  laid = 0, // up to when
+  trail = [], // [time, height], for the picture
+  tick4 = 0;
+const swinging = () => !!playing && seq.kind === 'hang';
+function layDown() {
+  if (!swinging() || !motion) return;
+  const t = ac.currentTime,
+    h = fitted(app.scene, geo),
+    T = seq.tab,
+    ch = G.dry.ch,
+    dg = micGain(app.scene, seq.wet, seq.on) * directGain(app.scene),
+    all = [G.dop.delayTime, G.far.gain, G.tone.frequency, ...ch.flatMap((n) => [n.g.gain, n.sh.gain, n.top.gain, n.dl.delayTime])];
+  if (!G.hung || laid < t) {
+    // starting, or the page was held up
+    laid = t + 0.02;
+    all.forEach((p) => {
+      const v = p.value;
+      p.cancelScheduledValues(0);
+      p.setValueAtTime(v, t);
+    });
+    G.hung = true;
+  }
+  while (laid < t + 0.2) {
+    const z = motion.step(h, FINE);
+    laid += FINE;
+    const r = T.at(z);
+    G.dop.delayTime.linearRampToValueAtTime(clamp(lag(h, r[0], T.span), 0, 4.9), laid);
+    ch.forEach((n, c) => n.dl.delayTime.linearRampToValueAtTime(r[6 + c * 4], laid));
+    if (++tick4 % 4) continue;
+    trail.push([laid, z]);
+    G.far.gain.linearRampToValueAtTime(r[1], laid);
+    G.tone.frequency.linearRampToValueAtTime(r[2], laid);
+    ch.forEach((n, c) => {
+      n.g.gain.linearRampToValueAtTime(r[3 + c * 4] * dg, laid);
+      n.sh.gain.linearRampToValueAtTime(r[4 + c * 4], laid);
+      n.top.gain.linearRampToValueAtTime(r[5 + c * 4], laid);
+    });
+    const g = shares(seq.zs, z, (i) => seq.ir.has(i));
+    g.forEach((v, i) => {
+      const n = live.get(seq.v + ':' + i);
+      if (n && n.gate) n.gate.gain.linearRampToValueAtTime(v, laid);
+    });
+  }
+}
+setInterval(layDown, 40);
+// height of the speaker as it is heard now, or null when it hangs still
+function hangNow() {
+  if (!swinging() || !trail.length) return null;
+  const t = ac.currentTime - (ac.outputLatency || 0);
+  while (trail.length > 2 && trail[1][0] <= t) trail.shift();
+  const [a, b = a] = trail;
+  return b[0] > a[0] ? a[1] + (b[1] - a[1]) * clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : a[1];
+}
+// lets it fall from the top; plays the sound if it was not
+function dropIt() {
+  if (!playing) return playSound();
+  if (motion) motion.haul();
 }
 const stops = (s, max) => {
   const T = rlen(walkPath(s)),
@@ -248,6 +378,7 @@ function directPair(cx) {
   N.ch = [0, 1].map((c) => {
     const n = { dl: cx.createDelay(2), sh: cx.createBiquadFilter(), top: cx.createBiquadFilter(), g: cx.createGain() };
     n.sh.type = n.top.type = 'highshelf';
+    [n.sh, n.top].forEach((q) => [q.frequency, q.gain].forEach((v) => (v.automationRate = 'k-rate'))); // much lighter, and as smooth to the ear
     n.sh.frequency.value = 1000;
     n.top.frequency.value = 4000;
     n.g.gain.value = 0;
@@ -287,6 +418,25 @@ function levels() {
     H = here(),
     d = directTo(app.scene, H.p, H.a, geo),
     g = micGain(app.scene, seq.wet || 0, Math.max(d.on, seq.on || 0));
+  if (seq.kind === 'hang' && playing) {
+    // the rest is laid down with the movement
+    const wg = g * spaceGain(app.scene),
+      pk = Math.max(0, ...[...seq.ir.values()].map((q) => q.pk));
+    G.wet.gain.setTargetAtTime(wg, t, 0.04);
+    G.fbd.gain.setTargetAtTime(1, t, 0.04);
+    G.fb.gain.setTargetAtTime(loopGain(app.scene, wg * pk + g * directGain(app.scene) * Math.max(...seq.tab.rows.map((r) => Math.abs(r[3])))), t, 0.08);
+    return;
+  }
+  if (G.hung) {
+    // back to a source that stays where it is
+    G.hung = false;
+    [G.dop.delayTime, G.far.gain, G.tone.frequency, ...G.dry.ch.flatMap((n) => [n.g.gain, n.sh.gain, n.top.gain, n.dl.delayTime])].forEach((p) => {
+      const v = p.value;
+      p.cancelScheduledValues(0);
+      p.setValueAtTime(v, t);
+    });
+    G.dop.delayTime.setTargetAtTime(0, t, 0.1);
+  }
   const on = active(app.scene),
     way = on ? farNow(H.p) : 0;
   G.far.gain.setTargetAtTime(on ? farGain(app.scene, way) : 1, t, 0.04);
@@ -348,6 +498,7 @@ function weights() {
   // which responses should sound now
   if (!seq.ir.size) return [];
   const N = seq.n;
+  if (seq.kind === 'hang') return [['tail', 1], ...[...seq.ir.keys()].map((i) => [i, 1])]; // all of them; the gates in front share out the sound
   if (seq.kind === 'build') {
     if (N === 1) return [[0, 1]];
     const x = (app.scene.rot / STEP) % N;
@@ -392,6 +543,17 @@ function weights() {
     }
   return [[best, 1]];
 }
+// Long echoes take much work to play, and late ones are nearly the same from any height. So each height of a hanging source
+// plays only its first echoes, and all of them share one tail
+function shareOut(x, cut, sr, tail) {
+  const f = Math.round(0.06 * sr),
+    y = tail ? x.slice() : x.slice(0, cut + f);
+  for (let i = 0; i < y.length; i++) {
+    const a = (clamp((i - cut) / f, 0, 1) * Math.PI) / 2;
+    y[i] *= tail ? Math.sin(a) : Math.cos(a);
+  }
+  return y;
+}
 function apply() {
   if (!ac || !playing) return;
   const t = ac.currentTime,
@@ -403,13 +565,22 @@ function apply() {
     want.add(k);
     let n = live.get(k);
     if (!n) {
-      const d = seq.ir.get(i),
-        buf = ac.createBuffer(2, d.L.length, d.sr);
-      buf.copyToChannel(d.L, 0);
-      buf.copyToChannel(d.R, 1);
+      const d = seq.ir.get(i === 'tail' ? seq.mid : i),
+        hang = seq.kind === 'hang',
+        [L, R] = hang ? [d.L, d.R].map((x) => shareOut(x, seq.cut, d.sr, i === 'tail')) : [d.L, d.R],
+        buf = ac.createBuffer(2, L.length, d.sr);
+      buf.copyToChannel(L, 0);
+      buf.copyToChannel(R, 1);
       n = { c: new ConvolverNode(ac, { disableNormalization: true, buffer: buf }), g: ac.createGain() };
       n.g.gain.value = 0;
-      G.bus.connect(n.c);
+      n.in = n.c;
+      if (hang && i !== 'tail') {
+        // what is sent from a height goes on ringing as from there, so the sound is faded going in, not coming out
+        n.in = n.gate = ac.createGain();
+        n.gate.gain.value = 0;
+        n.gate.connect(n.c);
+      }
+      G.bus.connect(n.in);
       n.c.connect(n.g);
       n.g.connect(G.wet);
       live.set(k, n);
@@ -422,7 +593,7 @@ function apply() {
       n.g.gain.setTargetAtTime(0, t, 0.05);
       setTimeout(() => {
         try {
-          G.bus.disconnect(n.c);
+          G.bus.disconnect(n.in);
         } catch (e) {}
         n.c.disconnect();
         n.g.disconnect();
@@ -452,7 +623,14 @@ function blend(q, d) {
 const glideTo = (e) =>
   e.ch.map(([t, lo, hi]) => [t, lo * e.w, clamp(20 * Math.log10(Math.max(1e-4, Math.abs(hi) / Math.max(1e-9, Math.abs(lo)))), -36, 6)]);
 let aimT = 0;
+let aimed = 0;
 function aim() {
+  if (hanging(app.scene) && app.mode === 'build') {
+    // each height has to be worked out again for the new direction
+    if (performance.now() - aimed < 400 && app.spin) return;
+    aimed = performance.now();
+    return changed();
+  }
   save();
   apply();
   const i = Math.round(app.scene.rot / STEP) % (seq.n || 1),
@@ -483,6 +661,7 @@ function ensure() {
   if (ac) return;
   ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000, latencyHint: 'playback' });
   G = {
+    dop: ac.createDelay(5),
     tone: ac.createBiquadFilter(),
     far: ac.createGain(),
     bus: ac.createGain(),
@@ -495,7 +674,8 @@ function ensure() {
   G.tone.type = 'lowpass';
   G.tone.Q.value = -3;
   G.tone.frequency.value = 20000;
-  G.tone.connect(G.far).connect(G.bus);
+  G.tone.frequency.automationRate = 'k-rate';
+  G.dop.connect(G.tone).connect(G.far).connect(G.bus);
   G.bus.connect(G.dry.in);
   G.dry.out.connect(G.out);
   G.wet.connect(G.out);
@@ -533,7 +713,7 @@ function stopSound() {
       n.c.disconnect();
       n.g.disconnect();
       try {
-        G.bus.disconnect(n.c);
+        G.bus.disconnect(n.in);
       } catch (e) {}
     }
     live.clear();
@@ -551,8 +731,11 @@ function playSound() {
   playing = ac.createBufferSource();
   playing.buffer = buffer();
   playing.loop = true;
-  playing.connect(G.tone);
+  playing.connect(G.dop);
   playing.start();
+  motion = new Motion(fitted(app.scene, geo));
+  trail = [];
+  laid = 0;
   $('listen').textContent = 'Stop';
   apply();
 }
@@ -623,6 +806,11 @@ export {
   loopGain,
   loop,
   apply,
+  zsOf,
+  hangTable,
+  hangNow,
+  swinging,
+  dropIt,
   blend,
   glideTo,
   aim,

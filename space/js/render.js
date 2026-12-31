@@ -26,7 +26,10 @@ import {
   blend,
   glideTo,
   testSound,
+  zsOf,
+  hangTable,
 } from './audio.js';
+import { hanging, fitted, Motion, shares, lag } from './hang.js';
 
 let rSpace = 'mine';
 app.rSound = null;
@@ -106,7 +109,9 @@ function rReady() {
       : app.rSound
         ? same
           ? 'Ready, but this source sends sound all round, so spinning it changes nothing.'
-          : 'Ready to send.'
+          : rMove === 'still' && hanging(s)
+            ? 'Ready to send. The source moves as you set it in Build.'
+            : 'Ready to send.'
         : 'Choose a sound first.';
 }
 $('rStop').onclick = () => {
@@ -177,8 +182,114 @@ async function distant(s, x, sr, move, T) {
   q.start();
   return (await oc.startRendering()).getChannelData(0);
 }
+// the source on its cord, or going up and down: the same movement as in Build, from the moment it is let go
+async function renderHang(s, snd, dry, prog, dead) {
+  const sr = 48000,
+    G0 = K.compile(s.parts),
+    h = fitted(s, G0),
+    zs = zsOf(s, G0, 13),
+    tab = hangTable(s, G0),
+    N0 = Math.ceil(snd.duration * sr),
+    pc = new OfflineAudioContext(1, N0, sr),
+    ps = pc.createBufferSource();
+  ps.buffer = snd;
+  ps.connect(pc.destination);
+  ps.start();
+  const plain = (await pc.startRendering()).getChannelData(0),
+    az = s.rot * RAD;
+  let done = 0;
+  const res = await Promise.all(
+    zs.map(
+      (z) =>
+        new Promise((ok, no) => {
+          queue.push({
+            tag: 'render',
+            kind: 'solve',
+            sol: app.solN++,
+            parts: s.parts,
+            src: srcAt({ ...s, up: z }, G0, s.src),
+            lis: lisOf(s, s.src, G0),
+            o: { sr, pat: pat(s), maxT: 8, budget: 1.2e6, az, rig: rig(s, az) },
+            cb: (d) => {
+              if (d.err) return no(new Error(d.err));
+              prog((0.75 * ++done) / zs.length);
+              ok(d);
+            },
+          });
+        }),
+    ).concat((pump(), [])),
+  );
+  if (dead()) return null;
+  // the whole movement as curves
+  const step = 0.005,
+    n = Math.ceil(snd.duration / step) + 2,
+    curve = () => new Float32Array(n),
+    C = { dop: curve(), row: Array.from({ length: 11 }, curve), gate: zs.map(curve) },
+    M = new Motion(h);
+  for (let i = 0; i < n; i++) {
+    const z = i ? M.step(h, step) : M.z,
+      r = tab.at(z);
+    C.dop[i] = clamp(lag(h, r[0], tab.span), 0, 4.9);
+    r.forEach((v, k) => (C.row[k][i] = v));
+    shares(zs, z).forEach((v, k) => (C.gate[k][i] = v));
+  }
+  const mg = micGain(s, Math.max(...res.map((r) => r.st.wet)), tab.on),
+    late = Math.ceil(5 * sr * (Math.max(...C.dop) > 0 ? Math.max(...C.dop) / 5 : 0)),
+    len = N0 + late + Math.max(...res.map((r) => r.L.length)) + sr / 4,
+    oc = new OfflineAudioContext(2, len, sr),
+    play = (p, c) => p.setValueCurveAtTime(c, 0, (n - 1) * step),
+    b = oc.createBuffer(1, N0, sr),
+    q = oc.createBufferSource(),
+    dop = oc.createDelay(5),
+    tone = oc.createBiquadFilter(),
+    far = oc.createGain(),
+    wet = oc.createGain(),
+    dp = directPair(oc);
+  b.copyToChannel(plain, 0);
+  q.buffer = b;
+  tone.type = 'lowpass';
+  tone.Q.value = -3;
+  wet.gain.value = mg * spaceGain(s);
+  play(dop.delayTime, C.dop);
+  play(far.gain, C.row[1]);
+  play(tone.frequency, C.row[2]);
+  const dg = dry ? mg * directGain(s) : 0;
+  dp.ch.forEach((d, c) => {
+    play(d.g.gain, C.row[3 + c * 4].map((v) => v * dg));
+    play(d.sh.gain, C.row[4 + c * 4]);
+    play(d.top.gain, C.row[5 + c * 4]);
+    play(d.dl.delayTime, C.row[6 + c * 4]);
+  });
+  q.connect(dop).connect(tone).connect(far);
+  far.connect(dp.in);
+  dp.out.connect(oc.destination);
+  res.forEach((r, i) => {
+    const g = oc.createGain(),
+      ib = oc.createBuffer(2, r.L.length, sr);
+    ib.copyToChannel(r.L, 0);
+    ib.copyToChannel(r.R, 1);
+    play(g.gain, C.gate[i]);
+    far.connect(g).connect(new ConvolverNode(oc, { disableNormalization: true, buffer: ib })).connect(wet);
+  });
+  wet.connect(oc.destination);
+  q.start();
+  const y = await oc.startRendering();
+  if (dead()) return null;
+  const ch = [0, 1].map((c) => y.getChannelData(c).slice());
+  let pk = 0;
+  ch.forEach((v) => {
+    for (const u of v) pk = Math.max(pk, Math.abs(u));
+  });
+  const k = pk > 1e-6 ? 0.89 / pk : 1;
+  ch.forEach((v) => {
+    for (let j = 0; j < v.length; j++) v[j] *= k;
+  });
+  prog(1);
+  return { ch, sr, dry: plain, peak: pk * k, loops: 1, speed: 0 };
+}
 // pre: responses already worked out by Walk, one for each place. With them only the walk itself is mixed, not the rest of a longer sound
 async function renderSound(s, snd, move, turn, dry, prog, dead, pre) {
+  if (move === 'still' && hanging(s)) return renderHang(s, snd, dry, prog, dead);
   const sr = 48000,
     T = rlen(walkPath(s)),
     arrive = T / s.speed; // seconds to walk the route
@@ -473,7 +584,7 @@ $('rGo').onclick = async () => {
       (rMove === 'walk'
         ? `. Walking at ${r.speed.toFixed(1)} metres a second${r.loops > 1 ? `, with the sound repeated ${r.loops} times to cover the route` : r.dur > r.arrive + 1 ? `. The walk ends after ${r.arrive.toFixed(0)} s and the sound carries on there` : ''}.`
         : '.') +
-      (s.fb > -21 && rMove !== 'still' ? ' Feedback is only rendered when the source stays in place.' : '');
+      (s.fb > -21 && (rMove !== 'still' || hanging(s)) ? ' Feedback is only rendered when the source stays in place.' : '');
     rDone('Done.');
   } catch (e) {
     console.error(e);

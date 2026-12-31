@@ -3,6 +3,7 @@ import { app } from './app.js';
 import { $, K, Z, clamp } from './spaces.js';
 import { geo } from './view.js';
 import { drawProfile } from './route.js';
+import { atRest } from './hang.js';
 import { errMsg, lastSt, directTo } from './audio.js';
 
 function drawResp() {
@@ -63,7 +64,7 @@ function drawResp() {
     g.fillRect(x - 1, 14, 2, base - 14);
     g.fillText(Math.round(big.t * 1000) + ' ms', clamp(x + 5, 0, w - 50), 14);
   }
-  const dm = app.mode === 'build' && !app.scene.carry ? directTo(app.scene, app.scene.src, 0, geo) : null;
+  const dm = app.mode === 'build' && !app.scene.carry ? directTo(atRest(app.scene, geo), app.scene.src, 0, geo) : null;
   $('read').innerHTML =
     `${dm ? `<span>Direct sound <b>${dm.on ? Math.round((dm.m / 343) * 1000) + ' ms' : s.bent ? 'round the corner, ' + Math.round(s.bent.t * 1000) + ' ms' : 'blocked'}</b></span>` : ''}<span>First return <b>${Math.round(first * 1000)} ms</b></span><span>Strongest return <b style="color:#4f46e5">${Math.round(big.t * 1000)} ms</b></span><span>Dies away in <b>${s.rt ? s.rt.toFixed(1) + ' s' : 'one echo'}</b></span><span class="hint">Black is low pitch, grey is high</span>`;
 }

@@ -5,6 +5,7 @@ import { DEEP, slopes, footAt, heldAt, standers, srcAt, micAt3, levelled, tilted
 import { norm, pat, rig, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
+import { hanging, fitted, restZ } from './hang.js';
 import { walkPath, walk } from './path.js';
 import { seatAll, isOn, faceAlong, facePoints, same as sameFace } from './join.js';
 import { along, pt as routeAt, rlen } from './route.js';
@@ -101,7 +102,13 @@ function land(sx, sy, up, z, foot) {
     under(sx, sy, (X, Y) => K.ear(geo, X, Y, up, foot), z);
   return [...p, K.span(geo, ...p, foot)?.[0] ?? footAt(geo, p)];
 }
-const srcZ = (p) => srcAt(shown(), geo, p)[2],
+// how high the source is held: a hanging one where it is just now
+const upNow = () => {
+  const s = shown();
+  if (app.mode === 'walk' || (app.preview && app.previewWalk) || !hanging(s)) return s.up;
+  return app.hangZ ?? restZ(fitted(s, geo));
+};
+const srcZ = (p) => heldAt(geo, p, upNow())[2],
   micZ = (p) => heldAt(geo, p, shown().micUp)[2],
   footZ = (p) => footAt(geo, p);
 // the walk as a line that follows the floor, with the stretch of the route each piece belongs to
@@ -801,6 +808,32 @@ function draw() {
         g.fillText(drag.say, q[0] + 14, q[1] - 14);
       }
     });
+  if (app.mode !== 'walk' && !(app.preview && app.previewWalk) && hanging(shown())) {
+    // the cord, coiled when it is slack and drawn out when it is stretched; for an LFO the line it travels along
+    const h = fitted(shown(), geo),
+      z0 = footZ(o),
+      at = (z) => proj(c, o[0], o[1], z0 + z),
+      p = new Path2D();
+    if (h.k === 'lfo') {
+      p.moveTo(...at(h.low));
+      p.lineTo(...at(h.high));
+      [h.low, h.high].forEach((z) => {
+        const q = at(z);
+        p.moveTo(q[0] - 7, q[1]);
+        p.lineTo(q[0] + 7, q[1]);
+      });
+    } else {
+      const a = at(h.top),
+        L = Math.max(0.01, h.top - upNow()),
+        wide = clamp(9 * Math.sqrt(Math.max(0.05, (h.cord + h.sag) / L)), 2, 14);
+      p.moveTo(a[0] - 9, a[1]);
+      p.lineTo(a[0] + 9, a[1]);
+      p.moveTo(...a);
+      for (let i = 1; i < 14; i++) p.lineTo(a[0] + ((s[0] - a[0]) * i) / 14 + (i % 2 ? wide : -wide), a[1] + ((s[1] - a[1]) * i) / 14);
+      p.lineTo(...s);
+    }
+    st(g, p, '#d97706', 1.5);
+  }
   const m = micAt(c),
     mf = shown().carry ? s : proj(c, shown().lis[0], shown().lis[1], footZ(shown().lis));
   g.lineWidth = 1;

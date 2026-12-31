@@ -8,7 +8,8 @@ import { round, faceName, isOn, joinTo, seat } from './join.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
 import { doorSpot } from './path.js';
-import { changed, levels, aim } from './audio.js';
+import { changed, levels, aim, dropIt } from './audio.js';
+import { hanging, fitted, ceiling, suited, atRest } from './hang.js';
 import { setMode } from './modes.js';
 import { dial, dialText, dialAz } from './dial.js';
 
@@ -182,7 +183,7 @@ const gapT = (v) => (v / 100).toFixed(1) + ' m';
 function micBox() {
   const s = app.scene,
     p = here().p,
-    A = srcAt(s, geo, p),
+    A = srcAt(app.mode === 'build' ? atRest(s, geo) : s, geo, p),
     d = Math.hypot(...micAt3(s, geo, p).map((v, i) => v - A[i]));
   return `<section><h2>Mic</h2><div class="two"><button id="still" aria-pressed="${!app.scene.carry}">On its own</button><button id="carry" aria-pressed="${app.scene.carry}">With the source</button></div><p class="hint">${app.scene.carry ? 'The mic moves with the source, as when you carry the amp. Drag it away to place it on its own.' : `${d.toFixed(1)} m from the source. Drag the green mic anywhere. Drop it on the source to join them.`}</p>${s.carry ? '' : heightBox('micUp', s.lis)}<h3>Stereo setup</h3><div class="two" role="group" aria-label="Stereo setup">${Object.keys(K.PAIRS)
     .map((k) => `<button data-pair="${k}" aria-pressed="${k === s.pair}">${K.PAIRS[k].n}</button>`)
@@ -206,9 +207,81 @@ const fbT = (v) => (v <= -21 ? 'Off' : (v > 0 ? '+' : '') + v + ' dB');
 function fbBox() {
   return `<section><h2>Feedback</h2>${slider('fb', 'Loop gain', -21, 12, 1, app.scene.fb, fbT)}<p class="hint">Sends the mic back out through the source. Around 0 dB the space starts to sing at its own pitches. Turn your volume down first.</p></section>`;
 }
+// the source on a cord, or going up and down by itself
+const MOVES = { off: 'Stays put', bungee: 'Bungee', lfo: 'LFO' },
+  SHAPES = { sine: 'Smooth', triangle: 'Even', drop: 'Haul and drop' },
+  BEATS = [0.5, 1, 2, 4, 8];
+const everyT = (v) => (v >= 1 ? v.toFixed(v % 1 ? 2 : 0) + ' a second' : 'every ' + (1 / v).toFixed(1) + ' s'),
+  lastT = (v) => v + ' s',
+  bpmT = (v) => v + ' bpm',
+  dopT = (v) => (v === 100 ? 'True to life' : v ? v / 100 + ' times' : 'Off');
+// the speed slider is even to the ear: each step is a few per cent
+const toRate = (x) => +(0.05 * 2 ** (x / 10)).toFixed(3),
+  fromRate = (r) => Math.round(10 * Math.log2(r / 0.05));
+function moveBox() {
+  const s = app.scene,
+    on = hanging(s),
+    h = on ? fitted(s, geo) : { k: 'off' },
+    c = ceiling(s, geo),
+    pick = (o, now, d) => Object.keys(o).map((k) => `<button data-${d}="${k}" aria-pressed="${k === now}">${o[k]}</button>`).join('');
+  let q = `<section><h2>Movement</h2><div class="row" role="group" aria-label="Movement of the source">${pick(MOVES, h.k, 'hang')}</div>`;
+  if (!on) return q + `<p class="hint">Hang the source up and let it bounce, or move it up and down like an LFO.</p></section>`;
+  if (h.k === 'bungee')
+    q += `<button id="hdrop" class="dark">Drop it</button>${slider('htop', 'Hangs from', 0.5, c, 0.1, h.top, m1)}${slider('hcord', 'Cord length', 0, c, 0.1, h.cord, m1)}${slider('hsag', 'Stretch', 0.1, 8, 0.1, h.sag, m1)}${slider('hlast', 'Bounces for', 2, 90, 1, h.last, lastT)}<label class="chk"><input type="checkbox" id="hrep" ${h.rep ? 'checked' : ''}>Haul it up and drop it again</label><p class="hint">Stretch is how far the speaker pulls the cord when it hangs still. More stretch is a slower, deeper bounce.</p>`;
+  else
+    q += `${slider('hlow', 'Lowest', 0.2, c, 0.1, h.low, m1)}${slider('hhigh', 'Highest', 0.2, c, 0.1, h.high, m1)}<h3>Shape</h3><div class="row" role="group" aria-label="Shape">${pick(SHAPES, h.shape, 'shape')}</div><label class="chk"><input type="checkbox" id="hsync" ${h.sync ? 'checked' : ''}>Keep to a tempo</label>${
+      h.sync
+        ? slider('hbpm', 'Tempo', 40, 220, 1, h.bpm, bpmT) + `<h3>Beats for once down and up</h3><div class="row" role="group" aria-label="Beats">${BEATS.map((b) => `<button data-beats="${b}" aria-pressed="${b === h.beats}">${b === 0.5 ? '1/2' : b}</button>`).join('')}</div>`
+        : slider('hrate', 'Speed', 0, 70, 1, fromRate(h.rate), (x) => everyT(toRate(x)))
+    }`;
+  return q + `${slider('hdop', 'Doppler', 0, 1000, 50, h.dop, dopT)}<p class="hint">How much the pitch bends as the source comes nearer and moves away.</p></section>`;
+}
+function bindMove() {
+  const s = app.scene;
+  document.querySelectorAll('[data-hang]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const k = b.dataset.hang;
+        mark();
+        if (k !== 'off' && s.carry) setCarry(false); // the mic has to stay behind to hear it move
+        s.hang = s.hang && s.hang.top ? { ...s.hang, k } : k === 'off' ? { k } : suited(s, geo, k);
+        changed();
+        panel();
+        redraw();
+      }),
+  );
+  if (!hanging(s)) return;
+  const set = (id, key, fmt, space, f = (v) => v) =>
+    bind(id, fmt, (v) => {
+      mark('hang' + key);
+      s.hang = { ...s.hang, [key]: f(v) };
+      space ? changed() : save();
+      redraw();
+    });
+  set('htop', 'top', m1, true);
+  set('hcord', 'cord', m1, true);
+  set('hsag', 'sag', m1, true);
+  set('hlast', 'last', lastT);
+  set('hlow', 'low', m1, true);
+  set('hhigh', 'high', m1, true);
+  set('hbpm', 'bpm', bpmT);
+  set('hrate', 'rate', (x) => everyT(toRate(x)), false, toRate);
+  set('hdop', 'dop', dopT);
+  const put = (o) => {
+    mark();
+    s.hang = { ...s.hang, ...o };
+    save();
+    panel();
+  };
+  document.querySelectorAll('[data-shape]').forEach((b) => (b.onclick = () => put({ shape: b.dataset.shape })));
+  document.querySelectorAll('[data-beats]').forEach((b) => (b.onclick = () => put({ beats: +b.dataset.beats })));
+  if ($('hsync')) $('hsync').onchange = () => put({ sync: $('hsync').checked });
+  if ($('hrep')) $('hrep').onchange = () => put({ rep: $('hrep').checked });
+  if ($('hdrop')) $('hdrop').onclick = dropIt;
+}
 function sourceBox() {
   const aims = app.scene.source !== 'omni' || app.scene.carry; // is there a direction to set?
-  return `<section><h2>Sound source</h2>${heightBox('up', here().p)}<h3>Projection</h3><div class="two" role="group" aria-label="Projection">${Object.keys(K.SOURCES)
+  return `<section><h2>Sound source</h2>${app.mode === 'build' && hanging(app.scene) ? '' : heightBox('up', here().p)}<h3>Projection</h3><div class="two" role="group" aria-label="Projection">${Object.keys(K.SOURCES)
     .map((k) => `<button data-src="${k}" aria-pressed="${k === app.scene.source}">${K.SOURCES[k].n}</button>`)
     .join(
       '',
@@ -374,9 +447,9 @@ function panel() {
   else if (app.mode === 'build') h += `<p class="hint">Tap a part of the drawing to change its size, edges and surface.</p>`;
   $('set').innerHTML =
     app.mode === 'build' && p
-      ? h + micBox() + fbBox() + sourceBox()
+      ? h + micBox() + moveBox() + fbBox() + sourceBox()
       : app.mode === 'build'
-        ? micBox() + fbBox() + sourceBox() + `<section>${h}</section>`
+        ? micBox() + moveBox() + fbBox() + sourceBox() + `<section>${h}</section>`
         : h + micBox() + sourceBox();
   $('tip').textContent =
     app.mode === 'build' && p && app.face && app.face.id === p.id && app.scene.parts.length > 1
@@ -645,6 +718,7 @@ function panel() {
       turn(s.carry ? 0 : norm(Math.atan2(p[1] - s.lis[1], p[0] - s.lis[0]) / RAD));
     };
   }
+  bindMove();
   bind('fb', fbT, (v) => {
     mark('fb');
     app.scene.fb = v;

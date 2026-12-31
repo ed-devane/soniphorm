@@ -4,6 +4,8 @@ import { $, K, RAD, clamp, snap } from './spaces.js';
 import { startAtSource, norm, pat, mark, part } from './state.js';
 import { V, geo, cam, proj, floor, sight, spot, nudge, heights, rebuild, redraw, here, land, faceUnder, trail, srcZ, micZ, level, lift, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, copyPart, panel, syncRot, syncMic } from './panels.js';
+import { hanging } from './hang.js';
+import { footAt } from './height.js';
 import { keepInside, standing } from './path.js';
 import { changed, aim } from './audio.js';
 import { slide, same, link, isOn, facePos } from './join.js';
@@ -116,6 +118,7 @@ $('c0').addEventListener('pointerdown', (e) => {
     o: hd ? { ...p } : null,
     all: heights(),
     up: { src: app.scene.up, lis: app.scene.micUp },
+    held: srcZ(H.p) - footAt(geo, H.p),
     z: k === 'lis' ? micZ(app.scene.lis) : k === 'route' || k === 'bend' ? srcZ(app.scene.route[i]) : srcZ(H.p),
     foot: (k === 'lis' ? app.scene.lis : k === 'route' || k === 'bend' ? app.scene.route[i] : H.p)[2],
     x,
@@ -199,7 +202,7 @@ $('c0').addEventListener('pointermove', (e) => {
     return redraw();
   }
   const high = { src: 'up', lis: 'micUp' }[drag.k];
-  if (e.shiftKey && high && !(drag.k === 'lis' && app.scene.carry)) {
+  if (e.shiftKey && high && !(drag.k === 'src' && hanging(app.scene)) && !(drag.k === 'lis' && app.scene.carry)) {
     // Shift: up and down on the spot
     app.scene[high] = clamp(snap(drag.up[drag.k] + lift(drag, y)), 0.25, 60);
     changed();
@@ -213,7 +216,7 @@ $('c0').addEventListener('pointermove', (e) => {
     panel();
     return redraw();
   }
-  const held = drag.k === 'lis' ? app.scene.micUp : app.scene.up,
+  const held = drag.k === 'lis' ? app.scene.micUp : drag.k === 'src' ? drag.held : app.scene.up,
     f = drag.k === 'part' ? floor(x, y, part().z || 0) : land(x, y, held, drag.z, drag.foot);
   if (drag.k !== 'part') {
     // stay on this floor
@@ -303,7 +306,8 @@ const up = (e) => {
   }
   if (drag && drag.k === 'lis' && drag.moved && !app.scene.carry) {
     const p = here().p;
-    if (Math.hypot(app.scene.lis[0] - p[0], app.scene.lis[1] - p[1], (app.scene.lis[2] || 0) - (p[2] || 0)) < 0.6) {
+    // right under a hanging speaker is a fine place for the mic
+    if (!hanging(app.scene) && Math.hypot(app.scene.lis[0] - p[0], app.scene.lis[1] - p[1], (app.scene.lis[2] || 0) - (p[2] || 0)) < 0.6) {
       setCarry(true);
       changed();
       redraw();

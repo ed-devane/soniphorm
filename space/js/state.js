@@ -52,6 +52,7 @@ const fresh = (id) => {
     level: 0,
     direct: 0,
     fb: -21,
+    hang: { k: 'off' }, // see hang.js
     face: 0,
     speed: 1.4, // metres a second: an ordinary walk
     name: id,
