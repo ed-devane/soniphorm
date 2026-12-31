@@ -295,7 +295,9 @@ h1 {
   position: absolute;
   left: 12px;
   top: 12px;
+  max-width: calc(100% - 24px);
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .vt button {
@@ -624,4 +626,48 @@ audio {
 }
 .dial:active {
   cursor: grabbing;
+}
+#mine {
+  display: grid;
+  gap: 6px;
+  padding: 0 6px 14px;
+}
+#mine h2 {
+  margin-left: -6px;
+}
+#nameIt {
+  display: grid;
+  gap: 6px;
+}
+#dName {
+  min-height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.saved {
+  display: flex;
+  gap: 4px;
+}
+.saved button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  text-align: left;
+}
+.saved button:last-child {
+  padding: 0 8px;
+  min-width: 40px;
+}
+.saved span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.saved small {
+  color: var(--mid);
 }

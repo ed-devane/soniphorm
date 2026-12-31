@@ -5,6 +5,7 @@ import { norm, fresh, pat, save, mark, part } from './state.js';
 import { V, rebuild, redraw, here, handles, setCarry, fit } from './view.js';
 import { slider, bind, m1, mps, deg, pc, dB } from './controls.js';
 import { partAt, nowBox } from './route.js';
+import { doorSpot } from './path.js';
 import { changed, levels, aim } from './audio.js';
 import { setMode } from './modes.js';
 import { dial, dialText, dialAz } from './dial.js';
@@ -14,7 +15,7 @@ const starts = (eg) =>
     .filter((k) => !!PRE[k].eg === eg)
     .map((k) => card(k, PRE[k].n))
     .join('')}</div>`;
-$('pal').innerHTML = `<h2>START FROM</h2>${starts(false)}<h2>ADD A PART</h2><div class="parts">${Object.keys(NAMES)
+$('pal').innerHTML = `<div id="mine"></div><h2>START FROM</h2>${starts(false)}<h2>ADD A PART</h2><div class="parts">${Object.keys(NAMES)
   .map((t) => `<button class="p" data-add="${t}">${NAMES[t]}</button>`)
   .join(
     '',
@@ -148,6 +149,97 @@ function sourceBox() {
       '',
     )}</div><p class="hint">${K.SOURCES[app.scene.source].eg}</p><div id="polar">${polar()}</div>${app.scene.source === 'omni' ? '' : slider('amt', 'Focus', 0, 100, 5, app.scene.amt, pc)}${!aims ? '' : app.mode === 'build' ? slider('rot', 'Points towards', 0, 359, 1, app.scene.rot, deg) + `<button id="spin" aria-pressed="${app.spin}">Spin the source</button>` : `<label class="kv" style="align-items:center">Source points<select id="face"><option value="0">Ahead</option><option value="180">Behind</option><option value="90">Left</option><option value="-90">Right</option></select></label>`}${slider('level', 'Level of the space', -40, 24, 1, app.scene.level, dB)}${slider('dry', 'Direct sound', -40, 24, 1, app.scene.direct, dB)}${slider('tail', 'Echo tail', -30, 0, 1, app.scene.tail, tailT)}<p class="hint">Turns down late echoes when the source is near, for a clearer left and right. From about 12 m the reverb always takes over.</p></section>`;
 }
+// doorways of the selected part; app.door is the one being changed
+const WALLS = { near: 'Start', far: 'Far end', left: 'Left', right: 'Right' };
+const place = (v) => (v ? Math.abs(v) + '% ' + (v < 0 ? 'back' : 'on') : 'Middle');
+function doorBox(p) {
+  const D = p.doors || [];
+  app.door = clamp(app.door || 0, 0, Math.max(0, D.length - 1));
+  const d = D[app.door],
+    rd = p.type === 'round' || p.type === 'dome',
+    S = rd ? null : K.sides(p);
+  let h = `<section><h2>Doorways</h2>`;
+  if (D.length > 1)
+    h += `<div class="row" role="group" aria-label="Doorway to change">${D.map((_, i) => `<button data-door="${i}" aria-pressed="${i === app.door}">${i + 1}</button>`).join('')}</div>`;
+  if (d) {
+    h += rd
+      ? slider('da', 'Place round the wall', 0, 359, 1, d.a, deg)
+      : `<div class="two" role="group" aria-label="Wall">${Object.keys(WALLS)
+          .filter((k) => S[k].half >= 0.45)
+          .map((k) => `<button data-side="${k}" aria-pressed="${k === d.s}">${WALLS[k]}</button>`)
+          .join('')}</div>${slider('du', 'Place along the wall', -100, 100, 5, Math.round(d.u * 100), place)}`;
+    h += `${slider('dw', 'Doorway width', 0.6, 20, 0.1, d.w, m1)}${slider('dh', 'Doorway height', 1.6, 20, 0.1, d.h, m1)}<div class="two"><button id="dmic">Put the mic in it</button><button id="ddel">Remove</button></div><p class="hint">Drag the blue dot to slide it along the walls. A doorway leads outside, or into a part on the other side of the wall.</p>`;
+  }
+  return h + `<button id="dadd">Add a doorway</button></section>`;
+}
+function bindDoors(p) {
+  if (!$('dadd')) return;
+  const d = (p.doors || [])[app.door],
+    show = () => {
+      rebuild();
+      changed();
+      redraw();
+    },
+    set = (k, f) => (v) => {
+      mark('door' + app.door + k);
+      d[k] = f ? f(v) : v;
+      show();
+    };
+  $('dadd').onclick = () => {
+    mark();
+    const D = (p.doors = p.doors || []),
+      S = K.sides(p),
+      walls = ['far', 'near', 'left', 'right'].filter((k) => S[k].half >= 0.45);
+    // the first wall without one, that does not already open into another part
+    const s =
+      walls.find((k) => !D.some((q) => q.s === k) && !p.open[k] && handles(p).some((q) => q.k === k)) ||
+      walls.find((k) => !D.some((q) => q.s === k)) ||
+      walls[0];
+    let a = 0;
+    while (D.some((q) => q.a === a) && a < 330) a += 30;
+    D.push({ s, u: 0, a, w: 1, h: 2.1 });
+    app.door = D.length - 1;
+    show();
+    panel();
+  };
+  document.querySelectorAll('[data-door]').forEach(
+    (e) =>
+      (e.onclick = () => {
+        app.door = +e.dataset.door;
+        panel();
+      }),
+  );
+  if (!d) return;
+  document.querySelectorAll('[data-side]').forEach(
+    (e) =>
+      (e.onclick = () => {
+        mark();
+        d.s = e.dataset.side;
+        show();
+        panel();
+      }),
+  );
+  bind('da', deg, set('a'));
+  bind('du', place, set('u', (v) => v / 100));
+  bind('dw', m1, set('w'));
+  bind('dh', m1, set('h'));
+  $('ddel').onclick = () => {
+    mark();
+    p.doors.splice(app.door, 1);
+    show();
+    panel();
+  };
+  $('dmic').onclick = () => {
+    const at = doorSpot(p, app.door);
+    if (!at) return;
+    mark();
+    if (app.scene.carry) setCarry(false);
+    app.scene.lis = at;
+    changed();
+    panel();
+    redraw();
+  };
+}
 function panel() {
   if (!app.spin) app.scene.rot = Math.round(app.scene.rot) % 360;
   const p = app.mode === 'walk' ? partAt() : part();
@@ -167,7 +259,7 @@ function panel() {
     if (p.type !== 'dome' && p.type !== 'round') h += slider('ang', 'Rotate', 0, 359, 1, ((p.rot % 360) + 360) % 360, deg);
     if (p.type !== 'wall' && p.type !== 'dome')
       h += `<div><h3>Open to the air</h3><div class="row" style="gap:0 14px">${(p.type === 'round' ? (p.cap > 0.05 ? [] : [['top', 'Ceiling']]) : [['near', 'Start'], ['far', 'Far end'], ...(p.type === 'tunnel' ? [] : [['top', 'Ceiling']])]).map(([k, n]) => `<label class="chk"><input type="checkbox" data-open="${k}" ${p.open[k] ? 'checked' : ''}>${n}</label>`).join('')}</div></div>`;
-    h += `</section><section>${surface(p)}</section>`;
+    h += `</section>${p.type === 'wall' ? '' : doorBox(p)}<section>${surface(p)}</section>`;
   } else if (app.mode === 'walk' && p) h += `<section><h2>${NAMES[p.type]}</h2>${surface(p)}</section>`;
   else if (app.mode === 'build') h += `<p class="hint">Tap a part of the drawing to change its size, edges and surface.</p>`;
   $('set').innerHTML =
@@ -187,6 +279,7 @@ function panel() {
           ? 'Drag the source and the mic to place them. Drag elsewhere to orbit'
           : 'Empty. Pick a shape or add a part to begin';
   if (p) {
+    bindDoors(p);
     const set =
       (k, f = (v) => v) =>
       (v) => {
@@ -252,7 +345,7 @@ function panel() {
     if ($('dup')) {
       $('dup').onclick = () => {
         mark();
-        const n = { ...p, open: { ...p.open }, id: app.uid++, x: p.x + 2, y: p.y + 2 };
+        const n = { ...p, open: { ...p.open }, doors: (p.doors || []).map((d) => ({ ...d })), id: app.uid++, x: p.x + 2, y: p.y + 2 };
         app.scene.parts.push(n);
         app.selected = n.id;
         rebuild();

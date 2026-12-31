@@ -64,10 +64,112 @@ const Core = (() => {
         c.push({ b: [-B, B, -B, B, 0, h], q: [sx * (l - r), sy * (w - r), 0, 1 / r, 1 / r, 0] });
     return c;
   }
+  // ---- doorways. A part may have doors: [{ s: which wall, u: place along it from -1 to 1, a: degrees round a round part, w, h }]
+  // the straight walls of a part in plan: middle, outward normal n, direction along it t, half its length
+  function sides(p) {
+    const l = p.l / 2,
+      w = p.w / 2,
+      v = p.type === 'wedge' ? p.w2 / 2 : w,
+      m = Math.hypot(p.l, w - v),
+      tx = p.l / m,
+      ty = (w - v) / m;
+    return {
+      near: { c: [-l, 0], n: [-1, 0], t: [0, 1], half: v },
+      far: { c: [l, 0], n: [1, 0], t: [0, 1], half: w },
+      left: { c: [0, (w + v) / 2], n: [-ty, tx], t: [tx, ty], half: m / 2 },
+      right: { c: [0, -(w + v) / 2], n: [-ty, -tx], t: [tx, -ty], half: m / 2 },
+    };
+  }
+  const THICK = 0.2; // metres the passage sticks out of the wall
+  // where a doorway is and the size it really gets, or null when its wall is too short.
+  // on(u, z): the point of the wall's surface u metres along from its middle, at height z
+  function doorAt(p, d) {
+    const l = p.l / 2,
+      root = (v) => Math.sqrt(Math.max(0, v));
+    let c = [0, 0],
+      n,
+      t,
+      w,
+      h = Math.min(d.h, p.h),
+      depth = () => 0,
+      over = 0;
+    if (p.type === 'wall') return null;
+    if (p.type === 'round' || p.type === 'dome') {
+      const a = (d.a || 0) * RAD,
+        R = p.type === 'dome' ? (z) => l * root(1 - (z / p.h) ** 2) : () => l;
+      if (p.type === 'dome') h = Math.min(h, p.h * 0.8);
+      n = [Math.cos(a), Math.sin(a)];
+      t = [-n[1], n[0]];
+      w = Math.min(d.w, 1.3 * R(h));
+      depth = (u, z) => root(R(z) ** 2 - u * u);
+    } else {
+      const S = sides(p)[d.s];
+      if (!S || S.half < 0.45) return null;
+      let most = Infinity;
+      if (p.type === 'tunnel') {
+        const half = p.w / 2,
+          rise = Math.min(half, p.h * 0.7),
+          s0 = p.h - rise,
+          y = (z) => (z <= s0 ? half : half * root(1 - ((z - s0) / rise) ** 2));
+        h = Math.min(h, s0 + rise * 0.8);
+        if (d.s === 'near' || d.s === 'far') most = 2 * y(h);
+        else depth = (u, z) => y(z) - half;
+      }
+      const r = p.type === 'tunnel' || p.type === 'wedge' ? 0 : Math.min(p.r || 0, l, p.w / 2),
+        flat = Math.max(0.4, S.half - r);
+      w = Math.min(d.w, 2 * flat - 0.1, most);
+      const off = Math.max(-1, Math.min(1, d.u || 0)) * Math.max(0, flat - w / 2 - 0.05);
+      n = S.n;
+      t = S.t;
+      c = [S.c[0] + t[0] * off, S.c[1] + t[1] * off];
+      const past = Math.abs(off) + w / 2 - (S.half - r);
+      if (past > 0 && r > 0) over = r - root(r * r - past * past); // reaches into a rounded corner
+    }
+    const d0 = depth(0, 0);
+    return {
+      x: c[0] + n[0] * d0,
+      y: c[1] + n[1] * d0,
+      n,
+      t,
+      w,
+      h,
+      deep: d0 - depth(w / 2, h) + over + 0.1,
+      on: (u, z) => {
+        const k = depth(u, z);
+        return [c[0] + n[0] * k + t[0] * u, c[1] + n[1] * k + t[1] * u, z];
+      },
+    };
+  }
+  // each doorway becomes a short passage through the wall, open at its outer end. own: the part it belongs to
+  const passages = (parts) =>
+    parts.flatMap((p, own) =>
+      (p.doors || []).flatMap((d) => {
+        const q = doorAt(p, d);
+        if (!q) return [];
+        const c = Math.cos(p.rot * RAD),
+          s = Math.sin(p.rot * RAD),
+          k = (THICK - q.deep) / 2,
+          x = q.x + q.n[0] * k,
+          y = q.y + q.n[1] * k;
+        return {
+          type: 'door',
+          own,
+          x: p.x + x * c - y * s,
+          y: p.y + x * s + y * c,
+          rot: p.rot + Math.atan2(q.n[1], q.n[0]) / RAD,
+          l: THICK + q.deep,
+          w: q.w,
+          h: q.h,
+          mat: p.mat,
+          rough: p.rough,
+          open: { far: true },
+        };
+      }),
+    );
   function compile(parts) {
     const S = { P: [], n: 0 };
     let base = 0;
-    parts.forEach((p, i) => {
+    [...parts, ...passages(parts)].forEach((p, i) => {
       const a = p.rot * RAD,
         m = MATS[p.mat],
         open = p.open || {};
@@ -81,6 +183,8 @@ const Core = (() => {
         cells: cells(p),
         base,
         wall: p.type === 'wall',
+        door: p.type === 'door',
+        own: p.type === 'door' ? p.own : i, // which part of the design this belongs to
         l: p.l / 2,
         h: p.h,
         R: Math.hypot(p.l / 2, (p.type === 'round' || p.type === 'dome' ? p.l : p.w) / 2, 0) + 0.01,
@@ -387,10 +491,10 @@ const Core = (() => {
     }
     return h;
   }
-  function inside(S, x, y, z, skip) {
-    // which part holds this point
+  function inside(S, x, y, z, skip, doors) {
+    // which part holds this point. skip: leave this part out; doors: but not its doorways
     for (const P of S.P) {
-      if (P.wall || P.i === skip) continue;
+      if (P.wall || (P.own === skip && !(doors && P.door))) continue;
       const ex = x - P.x,
         ey = y - P.y,
         X = ex * P.c + ey * P.s,
@@ -401,7 +505,7 @@ const Core = (() => {
         if (X < b[0] || X > b[1] || Y < b[2] || Y > b[3] || z < b[4] || z > b[5]) continue;
         if (q && ((X - q[0]) * q[3]) ** 2 + ((Y - q[1]) * q[4]) ** 2 + ((z - q[2]) * q[5]) ** 2 > 1) continue;
         if (c.p && c.p.some((g) => g[0] * X + g[1] * Y + g[2] * z > g[3])) continue;
-        return P.i;
+        return P.own;
       }
     }
     return -1;
@@ -1437,6 +1541,8 @@ const Core = (() => {
     AIR,
     MATS,
     cells,
+    sides,
+    doorAt,
     compile,
     hit,
     gather,

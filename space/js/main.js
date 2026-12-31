@@ -6,6 +6,7 @@ import { tick } from './modes.js';
 import './edit.js';
 import './walk.js';
 import './full.js';
+import './designs.js';
 
 rebuild();
 panel();

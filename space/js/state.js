@@ -78,7 +78,27 @@ const pat = (s) => K.pattern(s.source, s.amt);
 app.scene = fresh('box');
 app.selected = null;
 app.mode = 'build';
-let hist = [];
+const hist = [], // designs to go back to, and after an undo the ones to go forward to
+  ahead = [],
+  HKEY = 'soniphorm-space-undo';
+try {
+  const h = JSON.parse(localStorage.getItem(HKEY) || '{}');
+  hist.push(...(h.back || []));
+  ahead.push(...(h.ahead || []));
+} catch (e) {}
+// they outlive a refresh
+let later = 0;
+const writeHist = () => {
+  clearTimeout(later);
+  later = 0;
+  try {
+    localStorage.setItem(HKEY, JSON.stringify({ back: hist.slice(-40), ahead: ahead.slice(-40) }));
+  } catch (e) {}
+};
+const keepHist = () => {
+  if (!later) later = setTimeout(writeHist, 400);
+};
+addEventListener('pagehide', () => later && writeHist());
 app.distance = 0;
 app.spin = false;
 app.adding = false;
@@ -114,9 +134,13 @@ app.lastMark = '';
 const mark = (tag) => {
   if (tag && tag === app.lastMark) return;
   app.lastMark = tag || '';
-  hist.push(JSON.stringify(app.scene));
+  const now = JSON.stringify(app.scene);
+  if (hist[hist.length - 1] !== now) hist.push(now);
+  ahead.length = 0;
+  $('redo').disabled = true;
+  keepHist();
   if (hist.length > 60) hist.shift();
   $('undo').disabled = false;
 };
 const part = () => app.scene.parts.find((p) => p.id === app.selected);
-export { startAtSource, norm, atSource, autoAim, rig, micAz, fresh, pat, hist, save, mark, part };
+export { startAtSource, norm, atSource, autoAim, rig, micAz, fresh, pat, hist, ahead, keepHist, save, mark, part };

@@ -1,11 +1,11 @@
 // Pointer, touch and keyboard on the drawing: select, move, stretch, orbit, zoom.
 import { app } from './app.js';
 import { $, K, RAD, Z, clamp, snap } from './spaces.js';
-import { startAtSource, norm, pat, hist, mark, part } from './state.js';
+import { startAtSource, norm, pat, mark, part } from './state.js';
 import { V, geo, cam, proj, floor, rebuild, redraw, here, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, panel, syncRot, syncMic } from './panels.js';
 import { walk, keepInside, standing } from './path.js';
-import { changed, aim, levels } from './audio.js';
+import { changed, aim } from './audio.js';
 
 const ptr = new Map();
 let drag = null;
@@ -24,7 +24,7 @@ function pick(x, y) {
   for (let i = 0; i < n; i++)
     if (geo.ti[i] < b) {
       b = geo.ti[i];
-      id = app.scene.parts[geo.pi[i]].id;
+      id = app.scene.parts[geo.P[geo.pi[i]].own].id;
     }
   geo.P.forEach((P) => {
     if (!P.wall) return;
@@ -96,8 +96,10 @@ $('c0').addEventListener('pointerdown', (e) => {
   else if (app.mode === 'build' && pat(app.scene) && near(tip, 16)) k = 'aim';
   else if (app.mode === 'build' && near(app.scene.src)) k = 'src';
   const hd = k === 'orbit' && handleAt(c, x, y, e.pointerType === 'touch' ? 22 : 13);
-  if (hd) k = 'pull';
-  else if (k === 'orbit' && app.mode === 'build' && app.selected && pick(x, y) === app.selected) k = 'part';
+  if (hd) {
+    k = 'pull';
+    if (hd.k === 'door') app.door = hd.i;
+  } else if (k === 'orbit' && app.mode === 'build' && app.selected && pick(x, y) === app.selected) k = 'part';
   const f = floor(x, y, k === 'part' || k === 'pull' ? 0 : Z),
     p = part();
   drag = {
@@ -293,19 +295,5 @@ $('plan').onclick = () => {
     V.yaw = -90;
   }
   fit();
-};
-$('undo').disabled = true;
-$('undo').onclick = () => {
-  const h = hist.pop();
-  if (!h) return;
-  app.scene = JSON.parse(h);
-  app.lastMark = '';
-  $('undo').disabled = !hist.length;
-  if (!part()) app.selected = null;
-  rebuild();
-  panel();
-  levels();
-  changed();
-  redraw();
 };
 export { drag };

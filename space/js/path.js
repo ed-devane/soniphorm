@@ -92,6 +92,24 @@ const keepInside = (s, i, p) => (i > 0 ? reach(spaceOf(s.parts)[1], s.route[0], 
 
 // ---- where the mic and the source may stand: inside the space, or in the open air in front of an open end
 const OUT = 20; // metres they may go out of an open end
+// doorways in the space, as they are cut: c is the middle, t the way along the wall, n the way out
+const doorways = (parts) =>
+  parts.flatMap((p) =>
+    (p.doors || []).flatMap((d) => {
+      const q = K.doorAt(p, d);
+      if (!q) return [];
+      const c = Math.cos(p.rot * RAD),
+        s = Math.sin(p.rot * RAD),
+        turn = ([x, y]) => [x * c - y * s, x * s + y * c],
+        n = turn(q.n),
+        m = turn([q.x, q.y]);
+      return { d, w: q.w, n, t: turn(q.t), c: [p.x + m[0] + n[0] * 0.05, p.y + m[1] + n[1] * 0.05] };
+    }),
+  );
+const doorSpot = (p, i) => {
+  const q = doorways([{ ...p, doors: [p.doors[i]] }])[0];
+  return q ? q.c : null;
+};
 // the middle of each open end, just inside it
 const mouths = (parts) =>
   parts.flatMap((p) =>
@@ -106,8 +124,17 @@ function standing(s, p) {
     solid = s.parts.filter((q) => q.type !== 'wall');
   // nothing closes the space in: only walls, or a wall standing outdoors
   if (!solid.length || s.parts.some((q) => q.type === 'wall' && !indoors(geo, [q.x, q.y]))) return p;
-  const M = mouths(solid),
-    fine = (q) => roomy(geo, q) || (!indoors(geo, q) && M.some((m) => dist(m, q) <= OUT + 0.01 && clear(geo, m, q)));
+  const doors = doorways(solid),
+    at = doors.find((q) => dist(q.c, p) < 0.4);
+  if (at) return at.c; // dropped near a doorway it goes right into it
+  const M = [...mouths(solid), ...doors.map((q) => [q.c[0] + q.n[0] * 0.13, q.c[1] + q.n[1] * 0.13])],
+    through = (p) =>
+      doors.some((q) => {
+        const x = p[0] - q.c[0],
+          y = p[1] - q.c[1];
+        return Math.abs(x * q.n[0] + y * q.n[1]) < 0.36 && Math.abs(x * q.t[0] + y * q.t[1]) <= Math.max(0, q.w / 2 - 0.2);
+      }),
+    fine = (q) => roomy(geo, q) || through(q) || (!indoors(geo, q) && M.some((m) => dist(m, q) <= OUT + 0.01 && clear(geo, m, q)));
   if (fine(p)) return p;
   let best = null,
     least = Infinity;
@@ -158,4 +185,4 @@ function bringIn(s) {
   }
   if (!s.carry) s.lis = settle(s.lis);
 }
-export { walk, walkPath, keepInside, standing, bringIn };
+export { walk, walkPath, keepInside, standing, doorSpot, bringIn };

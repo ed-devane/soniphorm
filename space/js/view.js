@@ -151,25 +151,54 @@ function rebuild() {
       W = (q) => [p.x + q[0] * c - q[1] * s, p.y + q[0] * s + q[1] * c, q[2]],
       out = { id: p.id, L: [] };
     lines(p).forEach((pl) => {
-      let run = [];
+      let run = [],
+        last = null, // the point before, and whether it was inside a neighbour
+        was = false;
+      const sunk = (q) => geo.P.length > 1 && K.inside(geo, q[0], q[1], q[2], i, true) >= 0,
+        meet = (a, b) => {
+          // the exact spot between a (outside) and b (inside) where the line stops
+          for (let k = 0; k < 6; k++) {
+            const m = a.map((v, d) => (v + b[d]) / 2);
+            if (sunk(m)) b = m;
+            else a = m;
+          }
+          return a;
+        };
       for (let j = 1; j < pl.length; j++) {
         const a = pl[j - 1],
           b = pl[j],
           n = clamp(Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 0.45), 1, 90);
         for (let t = j === 1 ? 0 : 1; t <= n; t++) {
           const q = W([0, 1, 2].map((d) => a[d] + ((b[d] - a[d]) * t) / n));
-          if (shown().parts.length > 1 && K.inside(geo, q[0], q[1], q[2], i) >= 0) {
+          const now = sunk(q);
+          if (now) {
+            if (last && !was) run.push(meet(last, q));
             if (run.length > 1) out.L.push(run);
             run = [];
-          } else run.push(q);
+          } else {
+            if (last && was) run.push(meet(q, last));
+            run.push(q);
+          }
+          last = q;
+          was = now;
         }
       }
       if (run.length > 1) out.L.push(run);
     });
+    (p.doors || []).forEach((d) => {
+      // the frame, following the wall
+      const q = K.doorAt(p, d);
+      if (!q) return;
+      const f = [];
+      for (let k = 0; k <= 8; k++) f.push(q.on(-q.w / 2, (q.h * k) / 8));
+      for (let k = 1; k <= 12; k++) f.push(q.on(-q.w / 2 + (q.w * k) / 12, q.h));
+      for (let k = 7; k >= 0; k--) f.push(q.on(q.w / 2, (q.h * k) / 8));
+      out.L.push(f.map(W));
+    });
     if (['room', 'corridor', 'tunnel', 'wedge'].includes(p.type))
       shown().parts.forEach((q, j) => {
         if (j === i || q.type === 'wall') return;
-        const one = K.compile([{ ...q, open: {} }]);
+        const one = K.compile([{ ...q, open: {}, doors: [] }]);
         [-1, 1].forEach((e) => {
           const w = (p.type === 'wedge' && e < 0 ? p.w2 : p.w) / 2,
             ring = [];
@@ -207,7 +236,7 @@ function hidden(q, v) {
   let a = -1,
     k = 0;
   for (let i = 0; i < n; i++)
-    if (geo.to[i] > 0.06 && geo.pi[i] !== a) {
+    if (geo.to[i] > 0.06 && geo.pi[i] !== a && !geo.P[geo.pi[i]].door) {
       a = geo.pi[i];
       if (++k > 1) return 2;
     }
@@ -274,6 +303,10 @@ function handles(p) {
       pivot: nearIn && !farIn ? W(-l, 0, 0) : farIn && !nearIn ? W(l, 0, 0) : null,
     });
   }
+  (p.doors || []).forEach((d, i) => {
+    const q = K.doorAt(p, d);
+    if (q) out.push({ k: 'door', i, q: W(...q.on(0, q.h)), ax: null });
+  });
   out.push({
     k: p.type === 'round' && p.cap > 0.05 ? 'cap' : 'h',
     q: W(0, 0, p.h + (p.type === 'round' ? p.cap : 0)),
@@ -283,6 +316,7 @@ function handles(p) {
 }
 const hpx = (c, h) => {
   const q = proj(c, ...h.q);
+  if (h.k === 'door') return q;
   if (h.k === 'turn') {
     const p = part(),
       o = proj(c, p.x, p.y, 0),
@@ -315,6 +349,33 @@ function pull(d, x, y) {
   const p = part(),
     o = d.o,
     c = cam();
+  if (d.h.k === 'door') {
+    // the doorway goes to the nearest place on any wall
+    const f = floor(x, y, d.h.q[2]),
+      a = p.rot * RAD,
+      X = (f[0] - p.x) * Math.cos(a) + (f[1] - p.y) * Math.sin(a),
+      Y = -(f[0] - p.x) * Math.sin(a) + (f[1] - p.y) * Math.cos(a),
+      v = p.doors[d.h.i];
+    if (p.type === 'round' || p.type === 'dome') {
+      v.a = norm(Math.atan2(Y, X) / RAD);
+      return v.a + '°';
+    }
+    let best = Infinity;
+    for (const [k, S] of Object.entries(K.sides(p))) {
+      if (S.half < 0.45) continue;
+      const dx = X - S.c[0],
+        dy = Y - S.c[1],
+        u = dx * S.t[0] + dy * S.t[1],
+        m = Math.hypot(dx * S.n[0] + dy * S.n[1], Math.max(0, Math.abs(u) - S.half));
+      if (m < best) {
+        best = m;
+        v.s = k;
+        v.u = clamp(u / Math.max(0.1, S.half - v.w / 2), -1, 1);
+        if (Math.abs(v.u) < 0.05) v.u = 0; // settles in the middle
+      }
+    }
+    return '';
+  }
   if (d.h.k === 'turn') {
     const v = d.h.pivot || [o.x, o.y],
       f = floor(x, y, 0),
@@ -416,10 +477,10 @@ function draw() {
     g.stroke(p);
   };
   if (!same) {
-    st(CX[2], P[2][0], '#9a9ea6', 2);
-    st(CX[2], P[2][1], '#8f8ae8', 2.2);
-    st(CX[1], P[1][0], '#7d828b', 1.7);
-    st(CX[1], P[1][1], '#726be8', 2.2);
+    st(CX[2], P[2][0], '#9a9ea6', 1.2);
+    st(CX[2], P[2][1], '#8f8ae8', 1.4);
+    st(CX[1], P[1][0], '#7d828b', 1);
+    st(CX[1], P[1][1], '#726be8', 1.4);
   }
   still = { key, edges, P };
   const g = CX[0],
@@ -460,12 +521,12 @@ function draw() {
     }
     [0.9, 0.5, 0.26].forEach((v, k) => {
       g.globalAlpha = v * Math.max(0.12, power) * (up ? 0.7 : 1);
-      st(g, R[k], '#d97706', 0.8 + power * 0.7);
+      st(g, R[k], '#d97706', 0.6 + power * 0.4);
     });
   }
   g.globalAlpha = 1;
-  st(g, P[0][0], '#111', 1.5);
-  st(g, P[0][1], '#4f46e5', 2.4);
+  st(g, P[0][0], '#111', 0.9);
+  st(g, P[0][1], '#4f46e5', 1.5);
   if (app.mode === 'walk' || (app.preview && app.previewWalk)) {
     const p = new Path2D();
     walkPath(shown()).forEach((q, i) => {
@@ -515,7 +576,7 @@ function draw() {
     handles(part()).forEach((h) => {
       if (h.ax && h.ax[2] && V.pitch > 80) return;
       const q = hpx(c, h),
-        on = drag && drag.h && drag.h.k === h.k;
+        on = drag && drag.h && drag.h.k === h.k && drag.h.i === h.i;
       g.fillStyle = on ? '#4f46e5' : '#fff';
       g.strokeStyle = '#4f46e5';
       g.lineWidth = 2;
@@ -525,7 +586,10 @@ function draw() {
       g.lineTo(...q);
       g.stroke();
       g.beginPath();
-      if (h.k === 'turn') g.arc(...q, 7, 0, 7);
+      if (h.k === 'door') {
+        g.fillStyle = '#4f46e5';
+        g.arc(...q, 6, 0, 7);
+      } else if (h.k === 'turn') g.arc(...q, 7, 0, 7);
       else g.rect(q[0] - 6, q[1] - 6, 12, 12);
       g.fill();
       g.stroke();
