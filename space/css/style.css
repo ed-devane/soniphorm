@@ -602,6 +602,37 @@ audio {
 .full.tall #view {
   width: min(100vw, 56.25vh);
 }
+/* the name in the corner of a recording. It stays when the controls fade */
+#brand {
+  display: none;
+}
+.full #brand {
+  position: absolute;
+  z-index: 1;
+  top: 3.5vh;
+  right: 3.2vh;
+  display: grid;
+  justify-items: end;
+  font-size: clamp(18px, 3vh, 46px);
+  line-height: 1.15;
+  color: #111;
+  pointer-events: none;
+  text-shadow: 0 0 4px #fff, 0 0 8px #fff, 0 0 12px #fff;
+}
+.full.tall #brand {
+  top: 9vh; /* below the buttons Instagram lays over a reel */
+}
+#brand b {
+  font-weight: 300;
+  letter-spacing: 0.125em;
+  margin-right: -0.125em;
+}
+#brand span {
+  font-size: 0.42em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin-right: -0.08em;
+}
 .full.idle #fv {
   opacity: 0;
   pointer-events: none;

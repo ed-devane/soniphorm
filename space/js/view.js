@@ -874,7 +874,8 @@ function fit() {
   const mx = (a + b) / 2,
     my = (d + e) / 2,
     m = floor(mx, my, 0);
-  V.s = Math.min((V.W - 50) / (b - a), (V.H - 110) / (e - d), 60);
+  const room = app.full ? Math.max(110, V.H * (V.H > V.W ? 0.36 : 0.26)) : 110; // full screen: clear of the name in the corner
+  V.s = Math.min((V.W - 50) / (b - a), (V.H - room) / (e - d), 60);
   V.tx = m[0];
   V.ty = m[1];
   redraw();
