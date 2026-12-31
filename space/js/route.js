@@ -42,15 +42,23 @@ const around = (p) => {
     tilt = tilted(app.scene.parts), // then along the real floor, not in plan
     q = tilt ? srcAt(app.scene, geo, p) : [p[0], p[1], Z],
     on = tilt ? K.inside(geo, ...q) : -1,
-    { gx, gy } = on < 0 ? { gx: 0, gy: 0 } : geo.P.find((P) => P.own === on);
+    { gx, gy } = on < 0 ? { gx: 0, gy: 0 } : geo.P.find((P) => P.own === on),
+    below = tilt && K.span(geo, ...q),
+    air = below ? clamp((q[2] - below[0] - 2) / 2, 0, 1) : 0; // off the floor, as on the way down a shaft: up and down count too
   for (let i = 0; i < 40; i++) {
     const x = Math.cos((i * Math.PI) / 20 + 0.01),
       y = Math.sin((i * Math.PI) / 20 + 0.01),
-      z = gx * x + gy * y,
+      e = air * Math.asin(1 - (2 * (((i * 13) % 40) + 0.5)) / 40),
+      z = (1 - air) * (gx * x + gy * y) + Math.tan(e),
       m = Math.hypot(1, z),
       h = K.hit(tilt ? geo : plane, ...q, x / m, y / m, z / m);
     if (h) r.push(h.t);
   }
+  if (air)
+    [1, -1].forEach((z) => {
+      const h = K.hit(geo, ...q, 0, 0, z);
+      if (h) r.push(air < 1 && r.length ? h.t * air + r[0] * (1 - air) : h.t);
+    });
   return r;
 };
 let nowId = -2;
@@ -75,7 +83,7 @@ function makeProfile() {
   profile = [];
   for (let i = 0; i <= 150; i++) {
     const r = around(pt((T * i) / 150, R));
-    profile.push(r.length ? r.reduce((a, b) => a + Math.min(b, 40), 0) / 40 : 0);
+    profile.push(r.length ? r.reduce((a, b) => a + Math.min(b, 40), 0) / Math.max(40, r.length) : 0);
   }
 }
 function drawProfile() {

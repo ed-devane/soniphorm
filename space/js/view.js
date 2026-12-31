@@ -660,27 +660,30 @@ function draw() {
     on = tilt && K.inside(geo, o[0], o[1], oz),
     G = on === false || on < 0 ? { gx: 0, gy: 0 } : geo.P[on];
   // rays go out level, and at two steeper angles so the picture shows the ceiling at work too
-  const rays = [];
-  for (let i = 0; i < nr; i++) rays.push([((i + 0.5) * 2 * Math.PI) / nr, 0]);
+  // off the floor (falling, hanging or held high) the level ones open out, until all together they fill a ball evenly
+  const below = K.span(geo, o[0], o[1], oz),
+    air = below ? clamp((oz - below[0] - 2) / 2, 0, 1) : 0,
+    rays = [];
+  for (let i = 0; i < nr; i++) rays.push([((i + 0.5) * 2 * Math.PI) / nr, 0, air * Math.asin((1.2 * (((i * 13) % nr) + 0.5)) / nr - 1)]);
   for (let i = 0; i < 12; i++) rays.push([((i + 0.25) * Math.PI) / 6, 35 * RAD], [((i + 0.75) * Math.PI) / 6, 65 * RAD]);
-  for (const [turn, up] of rays) {
+  for (const [turn, up, open = up] of rays) {
     const an = H.a + turn,
       R = [new Path2D(), new Path2D(), new Path2D()];
     let p = [o[0], o[1], oz],
-      d = [Math.cos(an) * Math.cos(up), Math.sin(an) * Math.cos(up), Math.sin(up)];
+      d = [Math.cos(an) * Math.cos(open), Math.sin(an) * Math.cos(open), Math.sin(open)];
     if (!up && tilt) {
       // along the slope
-      d[2] = G.gx * d[0] + G.gy * d[1];
+      d[2] += (1 - air) * (G.gx * d[0] + G.gy * d[1]);
       const m = Math.hypot(...d);
       d = d.map((v) => v / m);
     }
-    const solid = up || tilt;
+    const solid = up || tilt || air;
     let
       a = proj(c, ...p);
     const power = K.sendGain(pt, d, hx, hy, 2);
     for (let b = 0; b < 4; b++) {
       const h = K.hit(geo, ...p, ...d, 0);
-      if (!h && up) break; // open sky: nothing comes back
+      if (!h && (up || air)) break; // open sky: nothing comes back
       const t = h ? h.t : 25,
         q = p.map((v, i) => v + d[i] * t),
         s = proj(c, ...q),
