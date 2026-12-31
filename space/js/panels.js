@@ -387,10 +387,10 @@ function panel() {
         : 'Drag to orbit. Drag the blue line or its points to change the route'
       : p
         ? slopes(p)
-          ? 'Pull an arrow to stretch or climb, or the dot to swing the end. Hold Shift for up and down'
-          : 'Pull a square to stretch, an arrow to raise or lower. Tap a wall to join the next part to it'
+          ? 'Pull an arrow to stretch or climb, or the dot to swing the end. Hold Shift for up and down. The square underneath pulls the floor down'
+          : 'Pull a square to stretch: the one underneath pulls the floor down, or with Shift moves the whole part. Tap a wall to join another part there'
         : app.scene.parts.length
-          ? 'Drag the source and the mic to place them. Drag elsewhere to orbit'
+          ? 'Drag the source and the mic to place them. Drag elsewhere to orbit, right round to underneath'
           : 'Empty. Pick a shape or add a part to begin';
   if (p) {
     bindDoors(p);

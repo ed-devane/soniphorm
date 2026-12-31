@@ -1,7 +1,7 @@
 // The wireframe: turns the scene into lines, hides or blurs what is behind, draws markers and handles.
 import { app } from './app.js';
 import { BIG, $, K, RAD, Z, clamp, snap } from './spaces.js';
-import { slopes, srcAt, micAt3, levelled, tilted, endZ, setEnd, raise, angle } from './height.js';
+import { DEEP, slopes, srcAt, micAt3, levelled, tilted, endZ, setEnd, raise, angle } from './height.js';
 import { norm, pat, rig, micAz, part } from './state.js';
 import { drag } from './edit.js';
 import { m1 } from './controls.js';
@@ -9,7 +9,7 @@ import { walkPath, walk } from './path.js';
 import { seatAll, isOn, faceAlong, facePoints, same as sameFace } from './join.js';
 import { along, pt as routeAt, rlen } from './route.js';
 
-const V = { yaw: -62, pitch: 46, s: 12, tx: 0, ty: 0, W: 800, H: 500 };
+const V = { yaw: -62, pitch: 46, s: 12, tx: 0, ty: 0, tz: 0, hold: null, W: 800, H: 500 };
 // the space on screen: your design, or the one chosen in Render
 const shown = () => app.preview || app.scene;
 let geo = null,
@@ -23,14 +23,32 @@ const cam = () => {
 const proj = (c, x, y, z) => {
   x -= V.tx;
   y -= V.ty;
+  z -= V.tz;
   return [V.W / 2 + V.s * (-c.sa * x + c.ca * y), V.H / 2 - V.s * (-c.se * (c.ca * x + c.sa * y) + c.ce * z)];
 };
+// seen from the side a level plane is only a line: then the pointer moves things sideways, and they keep their distance (V.hold)
+const edgeOn = () => Math.abs(V.pitch) < 10;
 const floor = (sx, sy, z) => {
   const c = cam(),
     X = (sx - V.W / 2) / V.s,
     Y = -(sy - V.H / 2) / V.s,
-    q = (c.ce * z - Y) / c.se;
+    q = edgeOn() ? (V.hold ? (V.hold[0] - V.tx) * c.ca + (V.hold[1] - V.ty) * c.sa : 0) : (c.ce * (z - V.tz) - Y) / c.se;
   return [-c.sa * X + c.ca * q + V.tx, c.ca * X + c.sa * q + V.ty];
+};
+// the line of sight through a point of the screen: where it starts, far in front, and the way towards the eye
+const sight = (sx, sy, far = 1000) => {
+  const c = cam(),
+    X = (sx - V.W / 2) / V.s,
+    Y = -(sy - V.H / 2) / V.s,
+    v = [c.ce * c.ca, c.ce * c.sa, c.se];
+  return { o: [V.tx - c.sa * X - c.se * c.ca * Y + v[0] * far, V.ty + c.ca * X - c.se * c.sa * Y + v[1] * far, V.tz + c.ce * Y + v[2] * far], v };
+};
+// what a drag or a zoom takes hold of: the ground, or from the side the plane of the screen
+const spot = (sx, sy) => (edgeOn() ? sight(sx, sy, 0).o : [...floor(sx, sy, 0), 0]);
+const nudge = (a, b) => {
+  V.tx += a[0] - b[0];
+  V.ty += a[1] - b[1];
+  V.tz += a[2] - b[2];
 };
 // the place on a surface that is under the pointer. fn: its height at x, y; near: the height to stay closest to
 function under(sx, sy, fn, near) {
@@ -376,7 +394,7 @@ function handles(p) {
     q: W(0, 0, p.h + (p.type === 'round' ? p.cap : 0)),
     ax: [0, 0, 1],
   });
-  out.push({ k: 'level', q: W(0, 0, 0), ax: [0, 0, -1], arrow: true });
+  out.push({ k: 'base', q: W(0, 0, 0), ax: [0, 0, -1] });
   return out;
 }
 const hpx = (c, h) => {
@@ -395,10 +413,8 @@ const hpx = (c, h) => {
 }; // on short stems, so the part itself stays free to grab
 // the face of a part under the pointer
 function faceUnder(x, y, p = part()) {
-  const c = cam(),
-    f = floor(x, y, 0),
-    v = [c.ce * c.ca, c.ce * c.sa, c.se];
-  return p ? faceAlong(p, [f[0] + v[0] * 400, f[1] + v[1] * 400, v[2] * 400], v.map((q) => -q)) : null;
+  const { o, v } = sight(x, y);
+  return p ? faceAlong(p, o, v.map((q) => -q)) : null;
 }
 // the face chosen for the next part to join: { id, k, turn }
 const isFace = (h) => {
@@ -411,7 +427,7 @@ const handleAt = (c, x, y, r) => {
   let b = r,
     f = null;
   handles(p).forEach((h) => {
-    if (h.ax && h.ax[2] && V.pitch > 80) return;
+    if (h.ax && h.ax[2] && Math.abs(V.pitch) > 80) return;
     const q = hpx(c, h),
       d = Math.hypot(q[0] - x, q[1] - y);
     if (d < b) {
@@ -422,15 +438,21 @@ const handleAt = (c, x, y, r) => {
   return f;
 };
 // metres up for a pointer that has moved up the screen
-const lift = (d, y) => (V.pitch > 80 ? 0 : (d.y - y) / (V.s * cam().ce));
+const lift = (d, y) => (Math.abs(V.pitch) > 80 ? 0 : (d.y - y) / (V.s * cam().ce));
 const signed = (v) => (v > 0 ? '+' : '') + m1(v);
-// the floor of a part, or the end of a slope, as it was when the drag began plus dz
-function level(d, dz) {
+// the heights of all parts, to go back to while dragging
+const heights = () => app.scene.parts.map((q) => ({ id: q.id, z: q.z, rise: q.rise, dz: q.join && q.join.dz }));
+function asWas(d) {
   app.scene.parts.forEach((q) => {
     const w = d.all.find((r) => r.id === q.id);
     q.z = w.z || 0;
     q.rise = w.rise || 0;
+    if (q.join && w.dz !== undefined) q.join.dz = w.dz;
   });
+}
+// the floor of a part, or the end of a slope, as it was when the drag began plus dz
+function level(d, dz) {
+  asWas(d);
   raise(app.scene.parts, part(), snap(dz), (q) => isOn(app.scene.parts, q, part()));
   return signed(part().z);
 }
@@ -469,7 +491,17 @@ function pull(d, x, y, shift) {
     return `${m1(p.l)}, ${p.rot}°`;
   }
   if (d.h.k === 'climb') return climb(p, o, d.h.e, lift(d, y));
-  if (d.h.k === 'level') return level(d, lift(d, y));
+  if (d.h.k === 'base') {
+    // the floor goes down or up and the ceiling stays. With Shift the whole part goes
+    p.h = o.h;
+    if (shift) return level(d, lift(d, y));
+    asWas(d);
+    p.h = clamp(snap(o.h - lift(d, y)), 1.6, Math.min(BIG.h, o.h + (o.z || 0) + DEEP));
+    p.z = Math.round(((o.z || 0) + o.h - p.h) * 1000) / 1000;
+    // what is joined to its walls stays at its own height
+    app.scene.parts.forEach((q) => q.join && q.join.id === p.id && (q.join.dz += p.h - o.h));
+    return m1(p.h);
+  }
   if (d.h.k === 'door') {
     // the doorway goes to the nearest place on any wall
     const k = d.h.q[2] - endZ(p, 2 * (((d.h.q[0] - p.x) * Math.cos(p.rot * RAD) + (d.h.q[1] - p.y) * Math.sin(p.rot * RAD)) / p.l)),
@@ -502,7 +534,7 @@ function pull(d, x, y, shift) {
     B = proj(c, d.h.q[0] + d.h.ax[0], d.h.q[1] + d.h.ax[1], d.h.q[2] + d.h.ax[2]),
     ux = B[0] - A[0],
     uy = B[1] - A[1],
-    t = ((x - d.x) * ux + (y - d.y) * uy) / (ux * ux + uy * uy);
+    t = ((x - d.x) * ux + (y - d.y) * uy) / Math.max(ux * ux + uy * uy, (0.15 * V.s) ** 2);
   const grow = (key, lo, hi) => {
     p[key] = clamp(snap(o[key] + t), lo, hi);
     const e = (p[key] - o[key]) / 2;
@@ -555,7 +587,7 @@ function draw() {
   const c = cam(),
     v = [c.ce * c.ca, c.ce * c.sa, c.se],
     dpr = Math.min(2, devicePixelRatio || 1);
-  const key = [V.yaw, V.pitch, V.s, V.tx, V.ty, V.W, V.H, dpr, app.selected].join(),
+  const key = [V.yaw, V.pitch, V.s, V.tx, V.ty, V.tz, V.W, V.H, dpr, app.selected].join(),
     same = still && still.key === key && still.edges === edges;
   CX.forEach((g, i) => {
     if (same && i) return;
@@ -710,7 +742,7 @@ function draw() {
     tip = proj(c, o[0] + (Math.cos(H.a) * 34) / V.s, o[1] + (Math.sin(H.a) * 34) / V.s, oz);
   if (app.mode === 'build' && part())
     handles(part()).forEach((h) => {
-      if (h.ax && h.ax[2] && V.pitch > 80) return;
+      if (h.ax && h.ax[2] && Math.abs(V.pitch) > 80) return;
       const q = hpx(c, h),
         on = drag && drag.h && drag.h.k === h.k && drag.h.i === h.i && drag.h.e === h.e;
       g.fillStyle = on || isFace(h) ? '#4f46e5' : '#fff';
@@ -850,12 +882,14 @@ function draw() {
 function fit() {
   if (!edges.length) {
     V.s = 20;
-    V.tx = V.ty = 0;
+    V.tx = V.ty = V.tz = 0;
     return redraw();
   }
   const c = cam();
   V.s = 1;
-  V.tx = V.ty = 0;
+  V.tx = V.ty = V.tz = 0;
+  const lo = [1e9, 1e9, 1e9],
+    hi = [-1e9, -1e9, -1e9];
   let a = 1e9,
     b = -1e9,
     d = 1e9,
@@ -864,6 +898,10 @@ function fit() {
     q.L.forEach((l) =>
       l.forEach((p) => {
         const [x, y] = proj(c, ...p);
+        p.forEach((v, i) => {
+          lo[i] = Math.min(lo[i], v);
+          hi[i] = Math.max(hi[i], v);
+        });
         a = Math.min(a, x);
         b = Math.max(b, x);
         d = Math.min(d, y);
@@ -873,11 +911,18 @@ function fit() {
   );
   const mx = (a + b) / 2,
     my = (d + e) / 2,
-    m = floor(mx, my, 0);
+    m = spot(mx, my);
+  if (edgeOn()) {
+    // turn about the middle of the design
+    const { v } = sight(mx, my, 0),
+      k = v.reduce((t, q, i) => t + q * ((lo[i] + hi[i]) / 2 - m[i]), 0);
+    v.forEach((q, i) => (m[i] += q * k));
+  }
   const room = app.full ? Math.max(110, V.H * (V.H > V.W ? 0.36 : 0.26)) : 110; // full screen: clear of the name in the corner
   V.s = Math.min((V.W - 50) / (b - a), (V.H - room) / (e - d), 60);
   V.tx = m[0];
   V.ty = m[1];
+  V.tz = m[2];
   redraw();
 }
 // full screen: turn the space to the angle that fills the frame best
@@ -912,4 +957,4 @@ new ResizeObserver(() => {
   V.refit = false;
   app.full ? fitBest() : first ? fit() : redraw();
 }).observe($('view'));
-export { V, geo, plane, cam, proj, floor, under, trail, srcZ, micZ, level, lift, faceUnder, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };
+export { V, geo, plane, cam, proj, floor, sight, spot, nudge, heights, under, trail, srcZ, micZ, level, lift, faceUnder, rebuild, redraw, here, handles, hpx, handleAt, pull, micAt, micTip, setCarry, draw, fit, fitBest };

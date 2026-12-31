@@ -2,7 +2,7 @@
 import { app } from './app.js';
 import { $, K, RAD, clamp, snap } from './spaces.js';
 import { startAtSource, norm, pat, mark, part } from './state.js';
-import { V, geo, cam, proj, floor, rebuild, redraw, here, under, faceUnder, trail, srcZ, micZ, level, lift, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
+import { V, geo, cam, proj, floor, sight, spot, nudge, heights, rebuild, redraw, here, under, faceUnder, trail, srcZ, micZ, level, lift, handleAt, pull, micAt, micTip, setCarry, fit } from './view.js';
 import { remove, copyPart, panel, syncRot, syncMic } from './panels.js';
 import { keepInside, standing } from './path.js';
 import { changed, aim } from './audio.js';
@@ -15,10 +15,7 @@ const xy = (e) => {
   return [e.clientX - r.left, e.clientY - r.top];
 };
 function pick(x, y) {
-  const c = cam(),
-    f = floor(x, y, 0),
-    v = [c.ce * c.ca, c.ce * c.sa, c.se],
-    o = [f[0] + v[0] * 400, f[1] + v[1] * 400, v[2] * 400],
+  const { o, v } = sight(x, y),
     n = K.gather(geo, ...o, -v[0], -v[1], -v[2]);
   let b = 1e9,
     id = null;
@@ -104,17 +101,20 @@ $('c0').addEventListener('pointerdown', (e) => {
   // Ctrl (or Cmd): copy the part under the pointer
   const twin = (e.ctrlKey || e.metaKey) && app.mode === 'build' ? app.scene.parts.find((q) => q.id === pick(x, y)) : null;
   if (twin) {
+    V.hold = [twin.x, twin.y];
     drag = { k: 'copy', twin, x, y, f: floor(x, y, twin.z || 0), moved: false };
     return;
   }
-  const p = part(),
-    f = floor(x, y, hd ? hd.q[2] : k === 'part' ? p.z || 0 : 0);
+  const p = part();
+  // what is being held, for when the view is from the side
+  V.hold = hd ? hd.q : k === 'lis' || k === 'maim' ? (app.scene.carry ? H.p : app.scene.lis) : k === 'route' || k === 'bend' ? app.scene.route[i] : k === 'part' ? [p.x, p.y] : H.p;
+  const f = floor(x, y, hd ? hd.q[2] : k === 'part' ? p.z || 0 : 0);
   drag = {
     k,
     i,
     h: hd || null,
     o: hd ? { ...p } : null,
-    all: app.scene.parts.map((q) => ({ id: q.id, z: q.z, rise: q.rise })),
+    all: heights(),
     up: { src: app.scene.up, lis: app.scene.micUp },
     z: k === 'lis' ? micZ(app.scene.lis) : k === 'route' ? srcZ(app.scene.route[i]) : srcZ(H.p),
     x,
@@ -125,7 +125,6 @@ $('c0').addEventListener('pointerdown', (e) => {
     p: p && [p.x, p.y],
     moved: false,
     pan: e.shiftKey || e.button === 2,
-    t: [V.tx, V.ty],
     was: { src: [...app.scene.src], lis: [...app.scene.lis] },
   };
 });
@@ -147,11 +146,9 @@ $('c0').addEventListener('pointermove', (e) => {
     if (ptr.size < 2) return;
     const [a, b] = [...ptr.values()],
       m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-      p = floor(...drag.m, 0);
+      p = spot(...drag.m);
     V.s = clamp((drag.s * Math.hypot(a[0] - b[0], a[1] - b[1])) / drag.d, 0.8, 150);
-    const q = floor(...m, 0);
-    V.tx += p[0] - q[0];
-    V.ty += p[1] - q[1];
+    nudge(p, spot(...m));
     drag.m = m;
     return redraw();
   }
@@ -165,7 +162,7 @@ $('c0').addEventListener('pointermove', (e) => {
       Object.assign(drag, {
         k: 'part',
         p: [part().x, part().y],
-        all: app.scene.parts.map((q) => ({ id: q.id, z: q.z, rise: q.rise })),
+        all: heights(),
         was: { src: [...app.scene.src], lis: [...app.scene.lis] },
       });
     }
@@ -178,15 +175,12 @@ $('c0').addEventListener('pointermove', (e) => {
   }
   if (drag.k === 'orbit') {
     if (drag.pan) {
-      const a = floor(drag.x, drag.y, 0),
-        b = floor(x, y, 0);
-      V.tx += a[0] - b[0];
-      V.ty += a[1] - b[1];
+      nudge(spot(drag.x, drag.y), spot(x, y));
       drag.x = x;
       drag.y = y;
     } else {
       V.yaw = drag.yaw - (x - drag.x) * 0.35;
-      V.pitch = clamp(drag.pitch + (y - drag.y) * 0.3, 10, 89);
+      V.pitch = clamp(drag.pitch + (y - drag.y) * 0.3, -89, 89);
     }
     return redraw();
   }
@@ -344,7 +338,7 @@ const up = (e) => {
     }
     redraw();
   }
-  if (!ptr.size) drag = null;
+  if (!ptr.size) drag = V.hold = null;
   else if (drag && drag.k === 'pinch') drag = { k: 'none', moved: true };
 };
 $('c0').addEventListener('pointerup', up);
@@ -355,11 +349,9 @@ $('c0').addEventListener(
   (e) => {
     e.preventDefault();
     const [x, y] = xy(e),
-      a = floor(x, y, 0);
+      a = spot(x, y);
     V.s = clamp(V.s * Math.exp(-e.deltaY * 0.0012), 0.8, 150);
-    const b = floor(x, y, 0);
-    V.tx += a[0] - b[0];
-    V.ty += a[1] - b[1];
+    nudge(a, spot(x, y));
     redraw();
   },
   { passive: false },
@@ -378,7 +370,7 @@ $('c0').addEventListener('keydown', (e) => {
       changed();
     } else {
       V.yaw += d[0] * 5;
-      V.pitch = clamp(V.pitch + d[1] * 5, 10, 89);
+      V.pitch = clamp(V.pitch + d[1] * 5, -89, 89);
     }
     redraw();
   } else if (p && (k === 'Delete' || k === 'Backspace')) remove();
