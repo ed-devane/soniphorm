@@ -189,7 +189,7 @@ function micBox() {
     .map((k) => `<button data-pair="${k}" aria-pressed="${k === s.pair}">${K.PAIRS[k].n}</button>`)
     .join('')}</div><p class="hint">${K.PAIRS[s.pair].eg}</p><div id="dial" class="dial" role="slider" tabindex="0" aria-label="Mic direction" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${s.maz}">${dial()}</div><p class="hint" id="dialT" style="text-align:center">${dialText()}</p>${s.carry ? '<button id="dialTo">Point the same way as the source</button>' : `<div class="two"><button id="dialAuto" aria-pressed="${s.auto}">Across the walk</button><button id="dialTo">At the source</button></div>`}${s.pair === 'xy' || s.pair === 'ab' ? slider('pang', 'Angle between them', 0, 180, 5, s.ang, deg) : ''}${s.pair === 'ab' ? slider('gap', 'Distance apart', 20, 300, 10, Math.round(s.gap * 100), gapT) : ''}${
     s.pair === 'ears'
-      ? ''
+      ? slider('high', 'Height cues', 0, 200, 10, s.high, pc) + '<p class="hint">Sound from above is brighter at the very top, sound from below is duller. Best on headphones, with sounds that have some treble.</p>'
       : `<h3>Pickup pattern</h3><div class="two" role="group" aria-label="Pickup pattern">${Object.keys(K.MICS)
           .map((k) => `<button data-mic="${k}" aria-pressed="${k === s.mic}">${K.MICS[k].n}</button>`)
           .join('')}</div><p class="hint">${s.mic === 'omni' && s.pair === 'xy' ? 'Two of these at one point hear the same, so this is mono.' : K.MICS[s.mic].eg}</p>`
@@ -656,6 +656,11 @@ function panel() {
     app.scene.ang = v;
     changed();
     redraw();
+  });
+  bind('high', pc, (v) => {
+    mark('high');
+    app.scene.high = v;
+    changed();
   });
   bind('gap', gapT, (v) => {
     mark('gap');

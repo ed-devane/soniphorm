@@ -360,7 +360,7 @@ function directTo(s, p, az, G0) {
       const x = p[0] - s.lis[0] - k.ox,
         y = p[1] - s.lis[1] - k.oy,
         r = Math.max(0.05, Math.hypot(x, y, v[2])),
-        l = [1, 2, 4].map((b, i) => send[i] * K.hear(k, x / r, y / r, b)),
+        l = [1, 2, 4].map((b, i) => send[i] * K.hear(k, x / r, y / r, b, -v[2] / r)),
         // one band against another, in dB, with what the air takes on the way
         step = (i, j, A, B) => clamp(20 * Math.log10(Math.max(1e-4, Math.abs(l[j])) / Math.max(1e-4, Math.abs(l[i]))) - (K.AIR[B] - K.AIR[A]) * r, -36, 9);
       return {

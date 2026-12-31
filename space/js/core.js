@@ -1187,6 +1187,11 @@ const Core = (() => {
     lag[i] = (HEAD / C) * (th < Math.PI / 2 ? -c : th - Math.PI / 2); // past the side it creeps round the head
   }
   const BACK = [1, 1, 1, 0.75, 0.6]; // the outer ear dulls what is behind
+  // Height is heard as a change of tone. The outer ear brightens the very top of what comes from overhead and thins it just below
+  // that; the shoulders and body dull what comes from underneath. In dB for each band, straight above and straight below.
+  // Sound from level is left as it is. These are typical of measured heads, rounded to five bands: everyone's ears differ
+  const ABOVE = [0, 0, -2, -5, 6],
+    BELOW = [0, 0, -3, -7, -11];
   // how two mics are set up. ang: degrees between them, gap: metres apart
   const PAIRS = {
     ears: { n: 'Ears', eg: 'Two ears on a head. The most lifelike on headphones.', ang: 0, gap: 0.22 },
@@ -1200,15 +1205,17 @@ const Core = (() => {
       const a = r.az + (k * r.ang) / 2,
         rx = -k * Math.sin(r.az),
         ry = k * Math.cos(r.az);
-      return { ears: r.ears, fx: Math.cos(r.az), fy: Math.sin(r.az), A: r.A, ax: Math.cos(a), ay: Math.sin(a), rx, ry, ox: (rx * r.gap) / 2, oy: (ry * r.gap) / 2 };
+      return { ears: r.ears, high: r.high || 0, fx: Math.cos(r.az), fy: Math.sin(r.az), A: r.A, ax: Math.cos(a), ay: Math.sin(a), rx, ry, ox: (rx * r.gap) / 2, oy: (ry * r.gap) / 2 };
     });
   }
   // how loud one mic hears a sound that comes from direction x, y. Behind a figure of eight the sign turns over, as in a real one
   const earAt = (c, x, y) => Math.max(0, Math.min(EARS, Math.round(((x * c.rx + y * c.ry + 1) * EARS) / 2)));
-  const hear = (c, x, y, b) => {
+  // z: how far up it comes from, 1 is straight above and -1 straight below. Only ears tell the difference
+  const hear = (c, x, y, b, z = 0) => {
     if (!c.ears) return c.A + (1 - c.A) * (x * c.ax + y * c.ay);
     const front = x * c.fx + y * c.fy;
-    return shade[b][earAt(c, x, y)] * (front < 0 ? 1 + (1 - BACK[b]) * front : 1);
+    const tone = c.high && z ? Math.pow(10, (c.high * Math.min(1, Math.abs(z)) * (z > 0 ? ABOVE : BELOW)[b]) / 20) : 1;
+    return tone * shade[b][earAt(c, x, y)] * (front < 0 ? 1 + (1 - BACK[b]) * front : 1);
   };
   // how much later than the middle of the pair one mic hears it, in seconds
   const late = (c, x, y) => (c.ears ? lag[earAt(c, x, y)] : -(c.ox * x + c.oy * y) / C);
@@ -1478,6 +1485,7 @@ const Core = (() => {
       of = [],
       dx = [],
       dy = [],
+      dz = [],
       g = [];
     let q = 1;
     const rnd = () => (q = (Math.imul(q, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -1494,6 +1502,7 @@ const Core = (() => {
         of.push(i);
         dx.push(D[o + 9]);
         dy.push(D[o + 10]);
+        dz.push(D[o + 11]);
         g.push(1);
         continue;
       }
@@ -1507,10 +1516,11 @@ const Core = (() => {
         of.push(i);
         dx.push(a[0] / l);
         dy.push(a[1] / l);
+        dz.push(a[2] / l);
         g.push((rnd() < 0.5 ? -1 : 1) / Math.sqrt(m));
       }
     }
-    return (sol.cloud = { at: Float64Array.from(at), of: Uint32Array.from(of), dx: Float32Array.from(dx), dy: Float32Array.from(dy), g: Float32Array.from(g) });
+    return (sol.cloud = { at: Float64Array.from(at), of: Uint32Array.from(of), dx: Float32Array.from(dx), dy: Float32Array.from(dy), dz: Float32Array.from(dz), g: Float32Array.from(g) });
   }
   // ---- contributions -> stereo impulse response. az: where the source points. rig: how the two mics are set up.
   function synth(sol, o) {
@@ -1575,6 +1585,7 @@ const Core = (() => {
         const g = G[i * NB + b] * P.g[j],
           fx = P.dx[j],
           fy = P.dy[j],
+          fz = P.dz[j],
           t = P.at[j];
         for (let ch = 0; ch < 2; ch++) {
           const c = caps[ch],
@@ -1582,7 +1593,7 @@ const Core = (() => {
             k = Math.floor(x);
           if (k < 0 || k >= len + PRE) continue;
           const f = x - k,
-            v = g * hear(c, fx, fy, b),
+            v = g * hear(c, fx, fy, b, fz),
             A = ch ? im : re;
           A[k] += v * (1 - f);
           A[k + 1] += v * f;
@@ -1642,6 +1653,7 @@ const Core = (() => {
         l = [D[q + 6], D[q + 7], 0],
         fx = D[q + 9],
         fy = D[q + 10],
+        fz = D[q + 11],
         w = fade(p.t),
         lo = w * D[q + 2] * sendGain(pw, l, ax, ay, 1),
         hi = w * D[q + 4] * sendGain(pw, l, ax, ay, 3);
@@ -1649,7 +1661,7 @@ const Core = (() => {
         key: p.key,
         i: p.i,
         // left and right: arrival time, low and high level
-        ch: caps.map((c) => [p.t + late(c, fx, fy), lo * hear(c, fx, fy, 1), hi * hear(c, fx, fy, 3)]),
+        ch: caps.map((c) => [p.t + late(c, fx, fy), lo * hear(c, fx, fy, 1, fz), hi * hear(c, fx, fy, 3, fz)]),
       });
     }
     return out;

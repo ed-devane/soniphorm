@@ -45,6 +45,7 @@ const fresh = (id) => {
     gap: 0.6, // metres apart, for a spaced pair
     auto: true, // the mic aims itself across the walk
     tail: -9, // dB: level of the late echoes when the source is close to the mic
+    high: 100, // per cent: how strongly ears hear above from below
     mic: 'omni',
     up: 1.4, // metres the source is above the floor
     micUp: 1.4,
@@ -70,6 +71,7 @@ const rig = (s, az) => {
   const P = K.PAIRS[s.pair];
   return {
     ears: s.pair === 'ears',
+    high: s.high / 100,
     A: K.MICS[s.mic].a,
     az: micAz(s, az),
     ang: (s.pair === 'xy' || s.pair === 'ab' ? s.ang : P.ang) * RAD,
